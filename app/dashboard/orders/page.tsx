@@ -1,23 +1,28 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Search, Loader2 } from 'lucide-react';
 import { ordersService } from '@/lib/api/services';
-import { transformOrder, type UIOrder, type UIOrderStatus, type ConversationMessage } from './order-transform';
+import { transformOrder, type UIOrder, type UIOrderStatus } from './order-transform';
 import OrderConversation from './OrderConversation';
 import ModifyOrderModal, { type ModifyChanges } from './ModifyOrderModal';
 import RejectOrderModal from './RejectOrderModal';
 
 export default function OrdersPage() {
   const [activeTab, setActiveTab] = useState<UIOrderStatus>('All');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [orders, setOrders] = useState<UIOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<UIOrder | null>(null);
-  const [messageInput, setMessageInput] = useState('');
   const [convError, setConvError] = useState('');
   const [modifyTarget, setModifyTarget] = useState<UIOrder | null>(null);
   const [rejectTarget, setRejectTarget] = useState<UIOrder | null>(null);
+
+  const selectedIdRef = useRef<string | undefined>(undefined);
+  selectedIdRef.current = selectedOrder?.id;
 
   const tabs: UIOrderStatus[] = ['All', 'Pending', 'Confirmed', 'Completed'];
 
@@ -40,21 +45,26 @@ export default function OrdersPage() {
     })();
   }, [refresh]);
 
+  // New orders and status changes show up without a reload.
+  useLiveRefresh(() => refresh(selectedIdRef.current), { enabled: !isLoading, topics: ['order', 'product'] });
+
   /** Run an action, then re-read the order so the timeline reflects reality. */
   const run = async (action: () => Promise<unknown>, id: string, errorMessage: string) => {
     setConvError('');
     try {
       await action();
-    } catch {
-      setConvError(errorMessage);
+    } catch (e) {
+      // 409 = the order is not on that step (the other side acted, or the step was skipped). Show the server's reason.
+      const err = e as { response?: { status?: number; data?: { error?: string; detail?: string } } };
+      setConvError(err.response?.status === 409 || err.response?.status === 400 ? err.response.data?.error || err.response.data?.detail || errorMessage : errorMessage);
     }
     await refresh(id);
   };
 
   const handleAccept = (id: string) => run(() => ordersService.acceptOrder(id), id, 'Failed to accept order. Please try again.');
   const handleSetShippingFee = (id: string, fee: number) => run(() => ordersService.setShippingFee(id, fee.toFixed(2)), id, 'Failed to set the delivery fee.');
+  const handleConfirmHandover = (id: string, code: string) => run(() => ordersService.confirmHandover(id, { code }), id, 'Wrong code or the order is not ready for handover.');
   const handleStartDelivery = (id: string) => run(() => ordersService.startDelivery(id), id, 'Failed to mark as shipped.');
-  const handleResolveDispute = (id: string, resolution: string) => run(() => ordersService.resolveDispute(id, resolution), id, 'Failed to resolve the dispute.');
 
   const openModify = (id: string) => setModifyTarget(orders.find((o) => o.id === id) ?? selectedOrder);
   const openReject = (id: string) => setRejectTarget(orders.find((o) => o.id === id) ?? selectedOrder);
@@ -79,20 +89,10 @@ export default function OrdersPage() {
     setRejectTarget(null);
   };
 
-  const handleSendMessage = () => {
-    if (!messageInput.trim() || !selectedOrder) return;
-    const message: ConversationMessage = {
-      id: `m${Date.now()}`,
-      type: 'text',
-      timestamp: new Date().toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' }),
-      content: messageInput.trim(),
-      fromBuyer: false,
-    };
-    setSelectedOrder((prev) => (prev ? { ...prev, messages: [...prev.messages, message] } : prev));
-    setMessageInput('');
-  };
-
-  const filteredOrders = activeTab === 'All' ? orders : orders.filter((o) => o.status === activeTab);
+  const q = query.trim().toLowerCase();
+  const filteredOrders = (activeTab === 'All' ? orders : orders.filter((o) => o.status === activeTab)).filter(
+    (o) => !q || o.name.toLowerCase().includes(q) || o.item.toLowerCase().includes(q) || o.id.toLowerCase().startsWith(q.replace(/^#/, ''))
+  );
 
   /* ── Conversation view ── */
   if (selectedOrder) {
@@ -100,18 +100,15 @@ export default function OrdersPage() {
       <>
         <OrderConversation
           order={selectedOrder}
-          messageInput={messageInput}
-          onMessageInputChange={setMessageInput}
           convError={convError}
           onConvErrorChange={setConvError}
           onBack={() => setSelectedOrder(null)}
           onStartDelivery={handleStartDelivery}
+          onConfirmHandover={handleConfirmHandover}
           onAccept={handleAccept}
           onModify={openModify}
           onReject={openReject}
           onSetShippingFee={handleSetShippingFee}
-          onResolveDispute={handleResolveDispute}
-          onSendMessage={handleSendMessage}
         />
 
         <AnimatePresence>
@@ -135,7 +132,7 @@ export default function OrdersPage() {
 
   /* ── List view ── */
   return (
-    <div className="mx-auto max-w-lg space-y-6 px-4 py-2 md:max-w-none md:p-8">
+    <div className="space-y-6">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold text-ink md:text-3xl">Orders</h1>
@@ -143,10 +140,25 @@ export default function OrdersPage() {
             {isLoading ? 'Loading…' : `${orders.filter((o) => o.status === 'Pending').length} pending`}
           </p>
         </div>
-        <button className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm">
+        <button
+          onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setQuery(''); }}
+          aria-label={searchOpen ? 'Close search' : 'Search orders'}
+          aria-expanded={searchOpen}
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm"
+        >
           <Search size={18} strokeWidth={2.5} />
         </button>
       </motion.div>
+
+      {searchOpen && (
+        <input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Customer, item or order number"
+          className="w-full rounded-full border border-slate-200 bg-white px-4 py-2.5 text-base outline-none focus:border-ink sm:text-sm"
+        />
+      )}
 
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
         <div className="flex overflow-x-auto rounded-full border border-slate-200 bg-white p-1">
@@ -202,7 +214,7 @@ export default function OrdersPage() {
                       )}
                       {order.status === 'Confirmed' && (
                         <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-600 md:text-xs">
-                          {order.apiStatus === 'disputed' ? 'Disputed' : 'Confirmed'}
+                          {order.apiStatus === 'disputed' ? 'On hold' : 'Confirmed'}
                         </span>
                       )}
                       {order.status === 'Completed' && (

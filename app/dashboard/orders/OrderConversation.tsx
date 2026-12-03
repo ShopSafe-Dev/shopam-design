@@ -1,27 +1,26 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Send, Check, X, Truck, CheckCircle2, MoreVertical, ShoppingBag, RotateCcw } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, Check, X, Truck, CheckCircle2, ShoppingBag } from 'lucide-react';
 import { money, SUGGESTED_SHIPPING_FEE } from '@/lib/order-steps';
 import type { UIOrder, ConversationMessage } from './order-transform';
 
 interface OrderConversationProps {
   order: UIOrder;
-  messageInput: string;
-  onMessageInputChange: (value: string) => void;
   convError: string;
   onConvErrorChange: (value: string) => void;
   onBack: () => void;
   onStartDelivery: (orderId: string) => void;
+  onConfirmHandover: (orderId: string, code: string) => void;
   onAccept: (orderId: string) => void;
   onModify: (orderId: string) => void;
   onReject: (orderId: string) => void;
   onSetShippingFee: (orderId: string, fee: number) => void;
-  onResolveDispute: (orderId: string, resolution: string) => void;
-  onSendMessage: () => void;
+  /** @deprecated Vendors no longer resolve disputes; ShopSafeNG staff decide. Kept so callers still compile. */
+  onResolveDispute?: (orderId: string, resolution: string) => void;
 }
 
-const RESOLUTIONS = ['Refund', 'Replace item', 'Reorder', 'Partial refund'];
 
 function EventChip({ tone, label }: { tone: 'emerald' | 'blue' | 'gray' | 'amber'; label: string }) {
   const styles = {
@@ -67,21 +66,19 @@ function ItemRows({ items }: { items: ConversationMessage['items'] }) {
 
 export default function OrderConversation({
   order,
-  messageInput,
-  onMessageInputChange,
   convError,
   onConvErrorChange,
   onBack,
   onStartDelivery,
+  onConfirmHandover,
   onAccept,
   onModify,
   onReject,
   onSetShippingFee,
-  onResolveDispute,
-  onSendMessage,
 }: OrderConversationProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [fee, setFee] = useState(SUGGESTED_SHIPPING_FEE);
+  const [code, setCode] = useState('');
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -90,7 +87,9 @@ export default function OrderConversation({
   const status = order.apiStatus;
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-canvas">
+    // Phones: a full-screen view over the dashboard header and bottom bar (it has its own back button), so the
+    // action buttons at the bottom are never hidden behind the bottom bar. Larger screens: fits inside the page.
+    <div className="fixed inset-0 z-50 flex flex-col bg-canvas md:static md:z-auto md:h-[calc(100dvh-9.25rem)] md:overflow-hidden md:rounded-2xl md:border md:border-slate-200/80">
       {/* Header */}
       <div className="flex flex-shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 py-3 shadow-sm">
         <button onClick={onBack} className="-ml-1 p-1 text-slate-600">
@@ -103,9 +102,12 @@ export default function OrderConversation({
           <p className="truncate text-sm font-semibold leading-tight text-ink">{order.name}</p>
           <p className="text-xs text-slate-500">Buyer</p>
         </div>
-        <button className="p-1 text-slate-500">
-          <MoreVertical size={20} />
-        </button>
+        <Link
+          href={`/dashboard/messages/order/${order.id}`}
+          className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-200"
+        >
+          Message buyer
+        </Link>
       </div>
 
       {convError && (
@@ -195,7 +197,7 @@ export default function OrderConversation({
               return (
                 <div key={msg.id} className="flex justify-center">
                   <div className="w-full max-w-md rounded-2xl border border-amber-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                    <div className="mb-1 flex items-center gap-2 text-[13px] font-bold text-ink"><X size={14} className="text-amber-500" /> Dispute raised</div>
+                    <div className="mb-1 flex items-center gap-2 text-[13px] font-bold text-ink"><X size={14} className="text-amber-500" /> On hold for review</div>
                     <p className="text-xs text-slate-600">{msg.reason}</p>
                   </div>
                 </div>
@@ -209,7 +211,7 @@ export default function OrderConversation({
       </div>
 
       {/* Action area — always the newest thing in the thread */}
-      <div className="flex-shrink-0 border-t border-slate-200/70 bg-white px-3 py-3 sm:px-4">
+      <div className="flex-shrink-0 border-t border-slate-200/70 bg-white px-3 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] sm:px-4">
         <div className="mx-auto max-w-3xl">
           {status === 'pending_vendor_review' && (
             <div className="flex gap-2">
@@ -225,7 +227,17 @@ export default function OrderConversation({
             </div>
           )}
 
-          {(status === 'awaiting_shipping_details' || status === 'shipping_set') && (
+          {status === 'awaiting_shipping_details' && (
+            <p className="rounded-full bg-amber-50 py-2.5 text-center text-xs font-semibold text-amber-700">
+              Waiting for the buyer to add delivery details. You can set the fee after that.
+            </p>
+          )}
+
+          {status === 'pending_customer_approval' && (
+            <p className="rounded-full bg-amber-50 py-2.5 text-center text-xs font-semibold text-amber-700">Waiting for the buyer to approve your changes</p>
+          )}
+
+          {status === 'shipping_set' && (
             <div className="flex items-center gap-2">
               <input
                 type="number"
@@ -252,21 +264,31 @@ export default function OrderConversation({
           )}
 
           {status === 'shipped' && (
-            <p className="rounded-full bg-blue-50 py-2.5 text-center text-xs font-semibold text-blue-700">Awaiting the buyer to confirm delivery</p>
+            <div className="flex items-center gap-2">
+              <input
+                inputMode="numeric"
+                maxLength={12}
+                value={code}
+                onChange={(e) => setCode(e.target.value.trim())}
+                placeholder="Buyer's delivery code"
+                aria-label="Buyer's delivery code"
+                className="w-full rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold tracking-widest text-ink outline-none focus:border-ink"
+              />
+              <button
+                onClick={() => onConfirmHandover(order.id, code)}
+                disabled={!code}
+                className="flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#FA3728] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#E31B23] disabled:opacity-40"
+              >
+                <CheckCircle2 size={15} /> Confirm handover
+              </button>
+            </div>
           )}
 
           {status === 'disputed' && (
-            <div>
-              <p className="mb-2 text-center text-xs font-semibold text-amber-700">Choose how to resolve this dispute</p>
-              <div className="grid grid-cols-2 gap-2">
-                {RESOLUTIONS.map((r) => (
-                  <button key={r} onClick={() => onResolveDispute(order.id, r)} className="flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white py-2.5 text-[13px] font-semibold text-ink transition-colors hover:border-ink">
-                    {r === 'Reorder' ? <RotateCcw size={13} /> : <CheckCircle2 size={13} />}
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="rounded-2xl bg-amber-50 px-4 py-3 text-center text-[13px] text-amber-900">
+              This order is on hold while ShopSafeNG reviews it. If we need anything from you, we will contact you in{' '}
+              <Link href="/dashboard/support" className="font-semibold underline">Help &amp; support</Link>.
+            </p>
           )}
 
           {status === 'cancelled' && (
@@ -276,29 +298,6 @@ export default function OrderConversation({
           {['delivered', 'completed'].includes(status) && (
             <p className="rounded-full bg-emerald-50 py-2.5 text-center text-xs font-semibold text-emerald-700">Delivered — payout scheduled</p>
           )}
-        </div>
-      </div>
-
-      {/* Composer */}
-      <div className="flex flex-shrink-0 items-center gap-2 border-t border-slate-200/70 bg-white px-3 py-3 pb-[max(env(safe-area-inset-bottom),12px)] sm:px-4">
-        <div className="mx-auto flex w-full max-w-3xl items-center gap-2">
-          <div className="flex-1 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 transition-all focus-within:border-ink focus-within:bg-white">
-            <input
-              type="text"
-              value={messageInput}
-              onChange={(e) => onMessageInputChange(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && onSendMessage()}
-              placeholder="Type a message…"
-              className="w-full bg-transparent px-5 py-3 text-sm text-ink outline-none placeholder:text-slate-500"
-            />
-          </div>
-          <button
-            onClick={onSendMessage}
-            disabled={!messageInput.trim()}
-            className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-ink text-white transition-colors hover:bg-[#FA3728] disabled:opacity-40"
-          >
-            <Send size={18} strokeWidth={2.5} />
-          </button>
         </div>
       </div>
     </div>

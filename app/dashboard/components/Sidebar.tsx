@@ -4,11 +4,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { authService } from '@/lib/api';
-import { NAV_ITEMS } from '../nav';
+import { NAV_ITEMS, isNavActive } from '../nav';
+import ModeSwitch from '@/app/components/ModeSwitch';
 import ShopSafeLogo from '@/app/components/ui/ShopSafeLogo';
+import UnreadBadge from '@/app/components/chat/UnreadBadge';
+import { useUnreadTotal } from '@/lib/chat/hooks';
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const unread = useUnreadTotal();
 
   const signOut = () => {
     authService.logout().finally(() => {
@@ -27,7 +31,7 @@ export default function Sidebar() {
 
       <nav className="flex-1 space-y-1 px-3">
         {NAV_ITEMS.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const active = isNavActive(pathname, item.href);
           const Icon = item.icon;
           return (
             <Link
@@ -38,10 +42,13 @@ export default function Sidebar() {
             >
               <Icon size={17} />
               {item.label}
+              {item.href === '/dashboard/messages' && <UnreadBadge count={unread} className="ml-auto" />}
             </Link>
           );
         })}
       </nav>
+
+      <div className="px-3 pb-3"><ModeSwitch /></div>
 
       <div className="border-t border-slate-100 p-3">
         <button

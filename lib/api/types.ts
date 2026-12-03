@@ -67,6 +67,7 @@ export interface UserProfile {
   last_name?: string;
   phone: string;
   is_customer?: boolean;
+  is_admin?: boolean;
   is_vendor?: boolean;
 }
 
@@ -80,6 +81,44 @@ export interface VendorProfile {
   cac_verified?: boolean;
   tin_verified?: boolean;
   address_verified?: boolean;
+  logo?: string | null;
+  /** Payout account, set only through the verified bank flow. */
+  bank_details?: BankDetails | null;
+  /** Per type: { status: 'pending'|'approved'|'rejected', reason?, id? }. A missing type means not submitted. */
+  verification_status?: Partial<Record<'cac' | 'tin' | 'address' | 'bank', VerificationInfo>>;
+}
+
+export interface BankDetails {
+  bank_name: string;
+  bank_code: string;
+  account_number: string;
+  account_name: string;
+  bank_identity_status?: 'draft' | 'pending' | 'verified' | 'rejected' | string;
+}
+
+export interface Bank {
+  name: string;
+  code: string;
+}
+
+export interface BankLookup {
+  account_name: string;
+  account_number: string;
+  bank_code: string;
+  bank_name: string;
+  /** Hint only: the account name shares a word with your name or business name. */
+  name_matches_profile: boolean;
+}
+
+export interface VerificationInfo {
+  id?: string;
+  status: 'pending' | 'approved' | 'verified' | 'rejected' | string;
+  reason?: string | null;
+  /** True when staff revoked an approved verification. `reason` then holds the revocation reason. */
+  revoked?: boolean;
+  /** ISO deadline to re-submit a revoked verification. */
+  reverify_by?: string | null;
+  revoke_basis?: 'investigation' | 'disciplinary' | 'vendor_request' | null;
 }
 
 export interface FullProfile {
@@ -116,7 +155,12 @@ export interface ProductService {
   tax_inclusive: boolean;
   item_type: ItemType;
   addons: AddOn[];
+  /** Options such as size or colour. When present, buyers must choose one. */
+  variants?: ProductVariant[];
   images: ProductImage[];
+  /** Exact stock, only returned to the owning vendor. Products with variants keep stock on each variant. */
+  stock_quantity?: number;
+  in_stock?: boolean;
   created_at: string;
   updated_at: string;
   average_rating: string;
@@ -135,6 +179,7 @@ export interface ProductServiceCreate {
   stock?: number; // local UI only — not persisted to backend
   taxonomy_id?: string; // UUID of the selected Taxonomy node
   images?: File[];
+  deleted_image_ids?: string[]; // update only
 }
 
 // Backward-compat alias
@@ -170,9 +215,26 @@ export interface CartItem {
   product_details: Product;
   quantity: number;
   variant: string | null;
+  variant_details?: ProductVariant | null;
   selected_addons: string[];
   addon_details: AddOn[];
   total_price: string;
+}
+
+export interface ProductVariant {
+  id: string;
+  product?: string;
+  /** e.g. { size: "XL", color: "Red" } */
+  attributes: Record<string, string>;
+  /** "XL / Red" */
+  label: string;
+  sku?: string | null;
+  /** Absolute price that replaces the product price. null/absent = product price. */
+  price_override?: string | null;
+  /** Exact stock, only returned to the owning vendor. */
+  stock_quantity?: number;
+  in_stock: boolean;
+  images?: { id: string; image_url: string }[];
 }
 
 export interface AddOn {
@@ -182,12 +244,16 @@ export interface AddOn {
   description?: string;
   price: string;
   tax_inclusive: boolean;
+  images?: { id: string; image_url: string }[];
   created_at?: string;
 }
 
 export interface AddToCartRequest {
   product_id: string;
   quantity?: number;
+  /** Required when the product has variants. */
+  variant_id?: string | null;
+  /** @deprecated use variant_id */
   variant?: string | null;
   addon_ids?: string[];
 }
@@ -201,6 +267,7 @@ export interface UpdateCartItemRequest {
 // Auth Request Types
 export interface PasswordChangeRequest {
   old_password: string;
+  old_password1?: string;
   new_password: string;
 }
 
@@ -224,11 +291,28 @@ export type OrderStatus =
 
 export type ShippingType = 'pickup' | 'delivery';
 
+export type WorkflowStepState = 'done' | 'current' | 'upcoming';
+
+/** From OrderSerializer.workflow (commerce/workflow.py). `actions` is what the current user may do right now. */
+export interface OrderWorkflow {
+  role: 'customer' | 'vendor' | 'viewer';
+  current: string | null;
+  waiting_on: 'customer' | 'vendor' | null;
+  steps: { key: string; label: string; owner: 'customer' | 'vendor' | 'system'; state: WorkflowStepState }[];
+  actions: string[];
+  blocked_reason: string | null;
+}
+
 export interface Order {
   id: string;
   customer: string;
   vendor: string;
   vendor_name: string;
+  /** The seller's USER id (chat recipient). `vendor` is the VendorProfile id. Present once the backend serializer is deployed. */
+  vendor_user_id?: string;
+  customer_name?: string;
+  /** Step tracker and allowed actions for the signed-in user. Present once the commerce serializers are deployed. */
+  workflow?: OrderWorkflow;
   status: OrderStatus;
   shipping_type: ShippingType | null;
   shipping_address: string | null;
@@ -319,6 +403,8 @@ export interface Post {
 export interface CreatePostRequest {
   caption: string;
   media?: File[];
+  /** Your own products to tag on the post (at most 5). */
+  product_ids?: string[];
 }
 
 // Social - Like Types
@@ -395,7 +481,12 @@ export interface ProductFilters {
 }
 
 export interface PostFilters {
+  /** VendorProfile id: posts of one storefront. */
   vendor?: string;
+  /** User id: posts of one account. */
+  user?: string;
+  /** true: the signed-in vendor's own posts. */
+  mine?: boolean;
   page?: number;
   page_size?: number;
 }
@@ -490,7 +581,19 @@ export interface SendMessageRequest {
 export interface Notification {
   id: number;
   recipient: string;
-  actor: UserProfile;
+  /** Public identity of whoever caused it. Do not render its id or username; use actor_name / message. */
+  actor: Partial<UserProfile> | null;
+  /** Business name for a vendor, person name for a customer. Never an id. Present once the backend patch is live. */
+  actor_name?: string;
+  actor_avatar?: string | null;
+  /** The finished sentence, e.g. "Ada Stores accepted your order. Please add your shipping details." */
+  message?: string;
+  count?: number;
+  data?: Record<string, unknown> | null;
+  /** What it is about: like | comment | share | follow | order | dispute | support | refund | payout | weekly_digest | other. */
+  kind?: string;
+  /** The post a like / comment / share is about. */
+  post_id?: string | null;
   verb: string;
   target_type: string;
   target_object_id: number | null;

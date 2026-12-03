@@ -9,7 +9,7 @@ import AppHeader from '../components/AppHeader';
 import SearchBar from '../components/home/SearchBar';
 import CategoryPills from '../components/home/CategoryPills';
 import VendorCard from './components/VendorCard';
-import { FALLBACK_VENDORS, VENDOR_SORTS, matchesCategory, type VendorSort } from './data';
+import { VENDOR_SORTS, matchesCategory, type VendorSort } from './data';
 import BottomNav from '../components/BottomNav';
 
 export default function VendorsPage() {
@@ -26,10 +26,10 @@ export default function VendorsPage() {
     vendorsService
       .getVendors({ page_size: 50 })
       .then((res) => {
-        if (active) setVendors(res.results.length > 0 ? res.results : FALLBACK_VENDORS);
+        if (active) setVendors(res.results);
       })
       .catch(() => {
-        if (active) setVendors(FALLBACK_VENDORS);
+        if (active) setVendors([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -141,7 +141,7 @@ export default function VendorsPage() {
             )}
 
             {loading ? (
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
                     key={i}
@@ -165,7 +165,7 @@ export default function VendorsPage() {
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                 {filtered.map((vendor, index) => (
                   <VendorCard key={vendor.id || vendor.name} vendor={vendor} index={index} />
                 ))}

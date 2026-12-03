@@ -4,15 +4,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Info, Loader2, RefreshCcw, Send, ShieldCheck } from 'lucide-react';
-import { authService, messagesService, ordersService, reviewsService } from '@/lib/api';
+import { ArrowLeft, Info, Loader2, RefreshCcw } from 'lucide-react';
+import { authService, ordersService, reviewsService } from '@/lib/api';
 import type { Order } from '@/lib/api';
 import { statusLabel } from '@/lib/order-steps';
 import OrderProgress from '@/app/components/OrderProgress';
-import { buildMessagesUI, type ChatMessage } from './chat-logic';
+import OrderSteps from '@/app/components/OrderSteps';
+import { buildMessagesUI } from './chat-logic';
 import MessageBubble from './MessageBubble';
 import ReviewModal from './ReviewModal';
 import DisputeModal from './DisputeModal';
+import { disputesService, type DisputeCategory } from '@/lib/api/disputes';
+import { MessageCircle } from 'lucide-react';
+import { useUnreadForOrder } from '@/lib/chat/hooks';
+import UnreadBadge from '@/app/components/chat/UnreadBadge';
 
 export default function OrderChatPage() {
   const params = useParams();
@@ -20,17 +25,15 @@ export default function OrderChatPage() {
   const router = useRouter();
 
   const [order, setOrder] = useState<Order | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [newMessage, setNewMessage] = useState('');
-  const [isVendor, setIsVendor] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [reviewOpen, setReviewOpen] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
-  const [actionBusy, setActionBusy] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // This page is the ORDER only (status, steps, actions). Talking to the seller is a separate window: /chats/<id>/messages.
+  const messages = useMemo(() => (order ? buildMessagesUI(order, [], undefined) : []), [order]);
+  const unreadChat = useUnreadForOrder(orderId);
 
   useEffect(() => {
     if (!orderId) return;
@@ -39,9 +42,7 @@ export default function OrderChatPage() {
       router.push(`/auth/signin?redirect=${encodeURIComponent(`/chats/${orderId}`)}`);
       return;
     }
-    setCurrentUserId(user.id);
-    setIsVendor(Boolean(user.is_vendor));
-    void refreshOrder(user.id, Boolean(user.is_vendor));
+    void refreshOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
 
@@ -49,21 +50,11 @@ export default function OrderChatPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const refreshOrder = async (userId?: string, vendor: boolean = isVendor) => {
+  const refreshOrder = async () => {
     try {
       setIsLoading(true);
       setError('');
-      const fetchedOrder = await ordersService.getOrder(orderId);
-      setOrder(fetchedOrder);
-
-      const otherUserId = vendor ? fetchedOrder.customer : fetchedOrder.vendor;
-      let threads: { id: string; sender: string; content: string; created_at: string }[] = [];
-      try {
-        if (otherUserId) threads = (await messagesService.getThread(otherUserId)) as typeof threads;
-      } catch {
-        /* messages are best-effort */
-      }
-      setMessages(buildMessagesUI(fetchedOrder, threads, userId ?? currentUserId));
+      setOrder(await ordersService.getOrder(orderId));
     } catch {
       setError('We could not load this order. Please try again.');
     } finally {
@@ -71,49 +62,29 @@ export default function OrderChatPage() {
     }
   };
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessage.trim() || !order) return;
-    const content = newMessage.trim();
-    setNewMessage('');
-    try {
-      const otherUserId = isVendor ? order.customer : order.vendor;
-      await messagesService.sendMessage({ recipient: otherUserId, content });
-      await refreshOrder();
-    } catch {
-      setError('Message failed to send.');
-    }
+  // A 409 means the order moved on (or never reached this step): show why and resync instead of a generic error.
+  const failWith = async (e: unknown, fallback: string) => {
+    const err = e as { response?: { status?: number; data?: { error?: string } } };
+    setError(err.response?.status === 409 ? err.response.data?.error || 'This order is not at that step.' : fallback);
+    if (err.response?.status === 409) await refreshOrder();
   };
 
   const handleAcceptChanges = async () => {
     try {
       await ordersService.customerApprove(orderId, { action: 'accept' });
       await refreshOrder();
-    } catch {
-      setError('Could not accept the changes. Please try again.');
+    } catch (e) {
+      await failWith(e, 'Could not accept the changes. Please try again.');
     }
   };
 
   const handleRequestChanges = () => {
-    setNewMessage('Could you please adjust: ');
-    inputRef.current?.focus();
+    router.push(`/chats/${orderId}/messages`);
   };
 
+  // Add delivery details and pay both live on the checkout page, which enforces the same step order.
   const handleReviewAndPay = () => {
     router.push(`/checkout/${orderId}`);
-  };
-
-  const handleConfirmDelivery = async () => {
-    if (!order) return;
-    setActionBusy(true);
-    try {
-      await ordersService.confirmHandover(orderId, { code: order.confirmation_code || '' });
-      await refreshOrder();
-    } catch {
-      setError('Could not confirm delivery. Please try again.');
-    } finally {
-      setActionBusy(false);
-    }
   };
 
   const handleSubmitReview = async (rating: number, comment: string) => {
@@ -131,17 +102,16 @@ export default function OrderChatPage() {
     }
   };
 
-  const handleSubmitDispute = async (reason: string, email: string, details: string) => {
+  /** Raises the dispute and opens it. Throws a readable message for the modal on failure. */
+  const handleSubmitDispute = async (category: DisputeCategory, details: string, files: File[]) => {
     try {
-      await ordersService.raiseDispute(orderId, {
-        email,
-        reason: details ? `${reason} — ${details}` : reason,
-      });
-      await refreshOrder();
-    } catch {
-      setError('Could not submit the dispute. Please try again.');
-    } finally {
+      const { dispute_id } = await disputesService.raise(orderId, { category, reason: details, files });
       setDisputeOpen(false);
+      router.push(`/disputes/${dispute_id}`);
+    } catch (e) {
+      const data = (e as { response?: { data?: Record<string, unknown> } }).response?.data;
+      const first = data && (typeof data.error === 'string' ? data.error : (Object.values(data).flat()[0] as unknown));
+      throw new Error(typeof first === 'string' ? first : 'Could not submit the dispute. Please try again.');
     }
   };
 
@@ -212,16 +182,10 @@ export default function OrderChatPage() {
         </div>
       )}
 
-      {/* Vendor redirect note */}
-      {isVendor && (
-        <div className="flex-shrink-0 border-b border-amber-200 bg-amber-50">
-          <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 py-2.5 text-[12px] font-medium text-amber-800 sm:px-6">
-            <ShieldCheck size={14} />
-            Manage accept / modify / reject from your
-            <Link href="/dashboard/orders" className="font-bold underline">
-              dashboard orders
-            </Link>
-            .
+      {order?.workflow && (
+        <div className="flex-shrink-0 border-b border-slate-200/70 bg-white/70">
+          <div className="mx-auto max-w-2xl px-4 py-3 sm:px-6">
+            <OrderSteps workflow={order.workflow} />
           </div>
         </div>
       )}
@@ -242,17 +206,27 @@ export default function OrderChatPage() {
             </div>
           )}
 
+          {order?.status === 'disputed' && (
+            <Link
+              href={`/disputes?order=${orderId}`}
+              className="mx-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-semibold text-amber-900"
+            >
+              You raised a dispute on this order. Follow it and talk to our team.
+              <span className="shrink-0 underline">Open</span>
+            </Link>
+          )}
+
           {messages.map((message, i) => (
             <MessageBubble
               key={`${message.id}-${i}`}
               message={message}
               index={i}
-              isVendor={isVendor}
+              isVendor={false}
               vendorName={vendorName}
               onAcceptChanges={handleAcceptChanges}
               onRequestChanges={handleRequestChanges}
               onReviewAndPay={handleReviewAndPay}
-              onConfirmDelivery={handleConfirmDelivery}
+              confirmationCode={order?.confirmation_code}
               onLeaveReview={() => setReviewOpen(true)}
               onRaiseDispute={() => setDisputeOpen(true)}
             />
@@ -261,38 +235,17 @@ export default function OrderChatPage() {
         </div>
       </main>
 
-      {/* Composer */}
-      <footer className="z-20 flex-shrink-0 border-t border-slate-200/70 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
-        <div className="mx-auto max-w-2xl px-3 py-3 sm:px-4">
-          <form onSubmit={handleSendMessage} className="flex items-end gap-2">
-            <div className="flex-1 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 transition-all focus-within:border-ink focus-within:bg-white">
-              <textarea
-                ref={inputRef}
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    void handleSendMessage(e);
-                  }
-                }}
-                placeholder="Type a message…"
-                rows={1}
-                className="max-h-32 w-full resize-none bg-transparent px-5 py-3 text-[15px] leading-relaxed text-ink outline-none placeholder:text-slate-400"
-                style={{ minHeight: '44px' }}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={!newMessage.trim()}
-              aria-label="Send"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-white transition-all hover:bg-[#FA3728] active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Send size={17} />
-            </button>
-          </form>
+      <div className="flex-shrink-0 border-t border-slate-200/70 bg-white pb-[max(env(safe-area-inset-bottom),12px)]">
+        <div className="mx-auto max-w-2xl px-4 py-3 sm:px-6">
+          <Link
+            href={`/chats/${orderId}/messages`}
+            className="flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white py-3 text-sm font-bold text-ink transition-colors hover:border-ink"
+          >
+            <MessageCircle size={16} /> Message the seller about this order
+            <UnreadBadge count={unreadChat} />
+          </Link>
         </div>
-      </footer>
+      </div>
 
       <AnimatePresence>
         <ReviewModal
@@ -302,7 +255,6 @@ export default function OrderChatPage() {
         />
         <DisputeModal
           open={disputeOpen}
-          defaultEmail={authService.getCurrentUser()?.email}
           onClose={() => setDisputeOpen(false)}
           onSubmit={handleSubmitDispute}
         />

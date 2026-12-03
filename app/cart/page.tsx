@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Trash2, Plus, Minus, MessageCircle, ShoppingBag, Loader2 } from 'lucide-react';
 import { cartService } from '@/lib/api/cart';
-import { ordersService } from '@/lib/api';
+import { ordersService, authService } from '@/lib/api';
 import { Cart, SubCart } from '@/lib/api/types';
 import { money } from '@/lib/order-steps';
 import AppBar from '@/app/components/ui/AppBar';
@@ -21,25 +22,30 @@ export default function CartPage() {
   const [orderError, setOrderError] = useState('');
   const router = useRouter();
 
-  const fetchCart = async () => {
+  const fetchCart = async (silent = false) => {
     try {
-      setIsLoading(true);
+      if (!silent) setIsLoading(true);
       const data = await cartService.getCart();
       setCart(data);
+      if (silent) setError(null);
     } catch (err) {
+      if (silent) return; // keep what is on screen
       console.error('Failed to fetch cart:', err);
       setError('Could not load your cart. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     // Guests can add to and view their cart locally. An account is only
     // required at checkout (the guest cart is merged after sign-in).
-    setIsGuest(!localStorage.getItem('user'));
+    authService.ensureUser().then((u) => setIsGuest(!u));
     fetchCart();
   }, []);
+
+  // Prices and stock can change while the cart is open.
+  useLiveRefresh(() => fetchCart(true), { enabled: !isLoading && !placingVendor, interval: 60_000, topics: ['cart', 'product'] });
 
   const handleUpdateQuantity = async (itemId: string, currentQty: number, change: number) => {
     const newQty = Math.max(1, currentQty + change);
@@ -192,10 +198,10 @@ export default function CartPage() {
                   {subcart.items.map((item) => (
                     <div key={item.id} className="flex items-start gap-3.5 p-4">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                        {item.product_details?.images?.[0]?.image_url ? (
+                        {(item.variant_details?.images?.[0]?.image_url ?? item.product_details?.images?.[0]?.image_url) ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={item.product_details.images[0].image_url}
+                            src={item.variant_details?.images?.[0]?.image_url ?? item.product_details.images[0].image_url}
                             alt={item.product_details.title}
                             className="h-full w-full object-cover"
                           />
@@ -208,6 +214,12 @@ export default function CartPage() {
 
                       <div className="min-w-0 flex-1">
                         <h4 className="line-clamp-2 text-sm font-semibold text-ink">{item.product_details.title}</h4>
+                        {item.variant_details?.label && (
+                          <p className="mt-0.5 text-xs font-medium text-slate-600">{item.variant_details.label}</p>
+                        )}
+                        {item.addon_details?.length > 0 && (
+                          <p className="mt-0.5 text-xs text-slate-500">+ {item.addon_details.map((a) => a.title).join(', ')}</p>
+                        )}
                         <p className="mt-1 text-sm font-bold text-[#FA3728]">{money(parseFloat(item.total_price))}</p>
 
                         <div className="mt-2.5 flex items-center justify-between">

@@ -1,143 +1,76 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { ensureDevSession } from '../devAuth';
+import { clearUser } from '../auth/session';
+import { clearAccessToken, getValidAccessToken, refreshAccessToken } from '../auth/token';
+import { API_BASE_URL, API_IS_CROSS_ORIGIN } from './env';
 
-// Base URL for the API — empty string routes through Next.js rewrites (/api/* → https://api.shopam.net/api/*)
-export const API_BASE_URL = '';
+// Base URL comes from env (see lib/api/env.ts). Empty = same-origin Next.js proxy.
+export { API_BASE_URL };
 
 
 const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000, // 30 seconds
+  // Needed when calling the backend directly (refresh cookie across origins).
+  withCredentials: API_IS_CROSS_ORIGIN,
 });
 
-// Dev-only: seed the mock session before any page guard reads localStorage.
+// Dev-only: set the role hint cookie for the dev auth bypass.
 ensureDevSession();
 
-const PUBLIC_ENDPOINTS = [
-  '/api/accounts/register',
-  '/api/accounts/login',
-  '/api/accounts/token/refresh',
-  '/api/accounts/password/forgot',
-  '/api/accounts/password/reset',
-  '/api/accounts/verify-email',
-  '/api/accounts/user-verify',
-  '/api/commerce/categories',
+// Auth model: the short-lived access token is held in memory (lib/auth/token.ts) and sent as
+// `Authorization: Bearer`. The long-lived refresh token is an HttpOnly cookie that only the
+// refresh endpoint reads. A 401 triggers one refresh and one retry.
+const NO_AUTH_PATHS = [
+  API_ENDPOINTS_PREFIX('login'),
+  API_ENDPOINTS_PREFIX('logout'),
+  API_ENDPOINTS_PREFIX('token/refresh'),
+  API_ENDPOINTS_PREFIX('register/'),
+  API_ENDPOINTS_PREFIX('password/forgot'),
+  API_ENDPOINTS_PREFIX('password/reset'),
+  API_ENDPOINTS_PREFIX('user-verify'),
 ];
 
-const isPublicEndpoint = (url = '') => PUBLIC_ENDPOINTS.some((p) => url.startsWith(p));
-
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    // Auth is handled via the Bearer token attached below and the session
-    // cookie; no extra request headers are needed here.
-    return config;
-  },
-  (error: AxiosError) => {
-    return Promise.reject(error);
-  }
-);
-
-// Track whether a token refresh is already in flight to prevent concurrent
-// refresh attempts when multiple requests fail with 401 simultaneously.
-let _refreshPromise: Promise<string> | null = null;
-
-async function refreshAccessToken(): Promise<string> {
-  if (_refreshPromise) return _refreshPromise;
-
-  _refreshPromise = (async () => {
-    const refresh = localStorage.getItem('refresh_token');
-    if (!refresh) throw new Error('No refresh token');
-
-    const access = localStorage.getItem('access_token');
-    const response = await fetch('/api/accounts/token/refresh', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(access ? { Authorization: `Bearer ${access}` } : {}),
-      },
-      body: JSON.stringify({ refresh }),
-    });
-
-    if (!response.ok) throw new Error('Refresh failed');
-
-    const data = await response.json();
-    // Backend returns { access } or { tokens: { access } }
-    const newAccess: string = data.tokens?.access ?? data.access ?? '';
-    if (!newAccess) throw new Error('No access token in refresh response');
-
-    localStorage.setItem('access_token', newAccess);
-
-    const newRefresh: string = data.tokens?.refresh ?? data.refresh ?? '';
-    if (newRefresh) localStorage.setItem('refresh_token', newRefresh);
-
-    return newAccess;
-  })();
-
-  try {
-    return await _refreshPromise;
-  } finally {
-    _refreshPromise = null;
-  }
+function API_ENDPOINTS_PREFIX(p: string) {
+  return `/api/accounts/${p}`;
 }
 
-/** Drop all local session state (no navigation — callers decide what to show). */
-function clearSession() {
-  localStorage.removeItem('access_token');
-  localStorage.removeItem('refresh_token');
-  localStorage.removeItem('user');
-  // Expire the role-hint cookie set by authService.login.
-  document.cookie = 'shopam_role=; Path=/; Max-Age=0; SameSite=Lax';
+function skipsAuth(url?: string): boolean {
+  if (!url) return false;
+  return NO_AUTH_PATHS.some((p) => url.startsWith(p));
 }
 
-type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
+apiClient.interceptors.request.use(async (config) => {
+  if (skipsAuth(config.url)) return config;
+  const token = await getValidAccessToken();
+  if (token) config.headers.set('Authorization', `Bearer ${token}`);
+  return config;
+});
+
+type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError) => {
-    const config = error.config as RetryableConfig | undefined;
-    const status = error.response?.status;
-    const url = config?.url ?? '';
-    const isKeepalive = Boolean(
-      config?.headers && (config.headers as Record<string, unknown>)['X-Keepalive']
-    );
+  async (error: AxiosError<{ code?: string }>) => {
+    const original = error.config as RetryConfig | undefined;
+    const code = error.response?.data?.code;
+    const unauthorized =
+      error.response?.status === 401 && (code === 'SESSION_INVALID' || code === 'TOKEN_EXPIRED');
 
-    // Only 401s are auth problems. Never bounce the user on 400/403/404/5xx
-    // or network failures — public pages render their own empty/fallback state.
-    if (status !== 401 || !config || isPublicEndpoint(url) || isKeepalive) {
-      return Promise.reject(error);
-    }
-
-    // A guest (never signed in) who hits an auth-required endpoint should NOT
-    // be redirected. The page/action decides whether to prompt for sign-in.
-    if (typeof window === 'undefined' || !localStorage.getItem('refresh_token')) {
-      return Promise.reject(error);
-    }
-
-    // Expired access token: try one silent refresh + replay before giving up.
-    if (!config._retry) {
-      config._retry = true;
-      try {
-        const access = await refreshAccessToken();
-        const headers = config.headers as unknown as { set?: (k: string, v: string) => void };
-        if (headers?.set) {
-          headers.set('Authorization', `Bearer ${access}`);
-        } else {
-          config.headers = {
-            ...(config.headers as Record<string, string>),
-            Authorization: `Bearer ${access}`,
-          } as InternalAxiosRequestConfig['headers'];
-        }
-        return apiClient(config);
-      } catch {
-        clearSession();
-        return Promise.reject(error);
+    if (unauthorized && original && !original._retried && !skipsAuth(original.url)) {
+      original._retried = true;
+      clearAccessToken();
+      const token = await refreshAccessToken();
+      if (token) {
+        original.headers.set('Authorization', `Bearer ${token}`);
+        return apiClient(original);
       }
     }
-
-    // Refresh token is dead: clear the stale session but do NOT force a
-    // redirect. Protected areas guard themselves, so sign-in is only ever
-    // requested when the user takes an action that needs an account.
-    clearSession();
+    // No session left (or refresh refused): drop the cached user. Guards decide whether to prompt sign-in.
+    if (unauthorized) {
+      clearAccessToken();
+      clearUser();
+    }
     return Promise.reject(error);
   }
 );
@@ -159,7 +92,11 @@ export const API_ENDPOINTS = {
     RESET_PASSWORD: '/api/accounts/password/reset',
     VERIFY_EMAIL: '/api/accounts/user-verify',
     TOKEN_REFRESH: '/api/accounts/token/refresh',
-    VENDOR_PROFILE_UPDATE: '/api/accounts/path/vendor-update',
+    VENDOR_LOGO: '/api/accounts/vendor/logo',
+    BANKS: '/api/accounts/banks',
+    BANK_RESOLVE: '/api/accounts/vendor/bank/resolve',
+    BANK_CONFIRM: '/api/accounts/vendor/bank/confirm',
+    VENDOR_PROFILE_UPDATE: '/api/accounts/profile/vendor-update',
   },
 
   // Products
@@ -213,7 +150,7 @@ export const API_ENDPOINTS = {
     PAYMENT_DECISION: (id: string) => `/api/commerce/orders/${id}/payment-decision`,
     START_DELIVERY: (id: string) => `/api/commerce/orders/${id}/start-delivery`,
     CONFIRM_HANDOVER: (id: string) => `/api/commerce/orders/${id}/confirm-handover`,
-    RAISE_DISPUTE: (id: string) => `/admins/dispute/create/${id}`,
+    RAISE_DISPUTE: (id: string) => `/staff/dispute/create/${id}`,
     DISPUTES: '/api/commerce/disputes/',
   },
 

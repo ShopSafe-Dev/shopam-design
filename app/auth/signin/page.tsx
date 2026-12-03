@@ -9,6 +9,7 @@ import { isValidEmail } from '@/lib/validation';
 import AuthShell from '../../components/auth/AuthShell';
 import FloatingInput from '../../components/auth/FloatingInput';
 import AccountTypeDialog from '../../components/auth/AccountTypeDialog';
+import { getMode, homeFor } from '@/lib/auth/mode';
 
 function SignInForm() {
   const router = useRouter();
@@ -45,17 +46,18 @@ function SignInForm() {
         password: formData.password,
       });
 
-      const isVendor = !!response.user?.is_vendor;
+      const landing = homeFor(getMode(response.user));
       setStatus('success');
       window.setTimeout(() => {
-        router.push(returnUrl ?? (isVendor ? '/dashboard' : '/explore'));
+        router.push(returnUrl ?? landing);
       }, 900);
     } catch (err: any) {
       setStatus('idle');
       const data = err.response?.data;
 
       if (data?.error === 'EMAIL_NOT_VERIFIED' || data?.code === 'EMAIL_NOT_VERIFIED' || data?.detail === 'Email not verified') {
-        router.push('/auth/user-verify');
+        // Backend re-sends the link on this login attempt; show the email + a notice.
+        router.push(`/auth/user-verify?from=login&email=${encodeURIComponent(formData.email.trim())}`);
         return;
       }
 

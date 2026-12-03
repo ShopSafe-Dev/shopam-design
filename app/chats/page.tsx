@@ -1,13 +1,18 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Loader2, ShoppingBag } from 'lucide-react';
-import { ordersService } from '@/lib/api';
+import { ordersService, authService } from '@/lib/api';
 import type { Order } from '@/lib/api';
 import AppBar from '@/app/components/ui/AppBar';
 import BottomNav from '@/app/components/BottomNav';
+import ConversationList from '@/app/components/chat/ConversationList';
+import UnreadBadge from '@/app/components/chat/UnreadBadge';
+import { useConversations } from '@/lib/chat/hooks';
+import { useUser } from '@/lib/auth/useUser';
 
 function statusLabel(order: Order): string {
   switch (order.status) {
@@ -36,21 +41,38 @@ export default function ChatsListPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [tab, setTab] = useState<'orders' | 'messages'>('orders');
+  const inbox = useConversations();
+  const { user } = useUser();
 
   useEffect(() => {
-    const user = localStorage.getItem('user');
-    if (!user) {
-      setIsAuthenticated(false);
-      setIsLoading(false);
-      return;
-    }
-    setIsAuthenticated(true);
-    ordersService
-      .getOrderHistory()
-      .then((data) => setOrders(data.results ?? []))
-      .catch(() => setError('Failed to load orders. Please try again.'))
-      .finally(() => setIsLoading(false));
+    if (new URLSearchParams(window.location.search).get('tab') === 'messages') setTab('messages');
   }, []);
+
+  useEffect(() => {
+    authService.ensureUser().then((user) => {
+      if (!user) {
+        setIsAuthenticated(false);
+        setIsLoading(false);
+        return;
+      }
+      setIsAuthenticated(true);
+      ordersService
+        .getOrderHistory()
+        .then((data) => setOrders(data.results ?? []))
+        .catch(() => setError('Failed to load orders. Please try again.'))
+        .finally(() => setIsLoading(false));
+    });
+  }, []);
+
+  // Order progress and new orders appear without a reload.
+  useLiveRefresh(
+    async () => {
+      const data = await ordersService.getOrderHistory();
+      setOrders(data.results ?? []);
+    },
+    { enabled: !!isAuthenticated && !isLoading, topics: ['order'] }
+  );
 
   const activeOrders = orders.filter((o) => o.status !== 'completed' && o.status !== 'cancelled');
   const pastOrders = orders.filter((o) => o.status === 'completed' || o.status === 'cancelled');
@@ -60,7 +82,37 @@ export default function ChatsListPage() {
       <AppBar title="Chats" showBack={false} />
 
       <div className="mx-auto max-w-2xl px-4 py-5 sm:px-6">
-        {isAuthenticated === false ? (
+        {isAuthenticated && (
+          <div role="tablist" className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-slate-200/60 p-1">
+            {([['orders', 'Orders'], ['messages', 'Messages']] as const).map(([key, label]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`flex items-center justify-center gap-2 rounded-full py-2 text-sm font-bold transition-colors ${
+                  tab === key ? 'bg-white text-ink shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                {label}
+                {key === 'messages' && <UnreadBadge count={inbox.unreadTotal} />}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isAuthenticated && tab === 'messages' ? (
+          <ConversationList
+            rows={inbox.list}
+            meId={user?.id ?? null}
+            loading={inbox.loading}
+            error={inbox.error}
+            onRetry={inbox.reload}
+            hrefFor={(c) => (c.order ? `/chats/${c.order}/messages` : `/chats/with/${c.other}?name=${encodeURIComponent(c.name)}`)}
+            emptyTitle="No messages yet"
+            emptyText="Message a seller from their profile or an order and the conversation shows up here."
+          />
+        ) : isAuthenticated === false ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500">
               <ShoppingBag size={24} />
@@ -101,7 +153,7 @@ export default function ChatsListPage() {
                 <h2 className="px-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">Active</h2>
                 <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
                   {activeOrders.map((order, i) => (
-                    <OrderRow key={order.id} order={order} index={i} />
+                    <OrderRow key={order.id} order={order} index={i} unread={inbox.unreadForOrder(order.id)} />
                   ))}
                 </div>
               </section>
@@ -112,7 +164,7 @@ export default function ChatsListPage() {
                 <h2 className="px-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">Past orders</h2>
                 <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
                   {pastOrders.map((order, i) => (
-                    <OrderRow key={order.id} order={order} index={i} />
+                    <OrderRow key={order.id} order={order} index={i} unread={inbox.unreadForOrder(order.id)} />
                   ))}
                 </div>
               </section>
@@ -126,7 +178,7 @@ export default function ChatsListPage() {
   );
 }
 
-function OrderRow({ order, index }: { order: Order; index: number }) {
+function OrderRow({ order, index, unread }: { order: Order; index: number; unread: number }) {
   const initials = (order.vendor_name || '??').slice(0, 2).toUpperCase();
   const colorCls = avatarColor(order.vendor);
   const needsAction = ['pending_customer_approval', 'awaiting_shipping_details', 'awaiting_payment', 'delivered'].includes(
@@ -159,7 +211,7 @@ function OrderRow({ order, index }: { order: Order; index: number }) {
             {statusLabel(order)}
           </p>
         </div>
-        {needsAction && <span className="h-2 w-2 shrink-0 rounded-full bg-[#FA3728]" />}
+        {unread > 0 ? <UnreadBadge count={unread} className="shrink-0" /> : needsAction && <span className="h-2 w-2 shrink-0 rounded-full bg-[#FA3728]" />}
       </Link>
     </motion.div>
   );

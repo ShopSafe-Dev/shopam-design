@@ -4,24 +4,32 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Home, Package, ShoppingBag, User, MoreHorizontal, Wallet, Settings, LogOut, X } from 'lucide-react';
+import { Home, Newspaper, Package, ShoppingBag, User, MoreHorizontal, Wallet, Settings, LogOut, X, MessageCircle, BarChart3, LifeBuoy } from 'lucide-react';
 import { authService } from '@/lib/api';
+import UnreadBadge from '@/app/components/chat/UnreadBadge';
+import { useUnreadTotal } from '@/lib/chat/hooks';
+import { isNavActive } from '../nav';
 
 const PRIMARY = [
   { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/dashboard/products', label: 'Products', icon: Package },
+  { href: '/dashboard/posts', label: 'Posts', icon: Newspaper },
   { href: '/dashboard/orders', label: 'Orders', icon: ShoppingBag },
-  { href: '/dashboard/profile', label: 'Profile', icon: User },
+  { href: '/dashboard/messages', label: 'Messages', icon: MessageCircle },
 ];
 
 const MORE = [
+  { href: '/dashboard/products', label: 'Products', icon: Package },
+  { href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 },
+  { href: '/dashboard/profile', label: 'Profile', icon: User },
   { href: '/dashboard/earnings', label: 'Earnings', icon: Wallet },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+  { href: '/dashboard/support', label: 'Help & support', icon: LifeBuoy },
 ];
 
 export default function BottomNav() {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const unread = useUnreadTotal();
 
   const signOut = () => {
     authService.logout().finally(() => {
@@ -29,7 +37,7 @@ export default function BottomNav() {
     });
   };
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) => isNavActive(pathname, href);
   const moreActive = MORE.some((m) => isActive(m.href));
 
   return (
@@ -41,7 +49,10 @@ export default function BottomNav() {
             const Icon = item.icon;
             return (
               <Link key={item.href} href={item.href} className="flex w-16 flex-col items-center gap-0.5 py-2">
-                <Icon size={21} className={active ? 'text-[#FA3728]' : 'text-slate-600'} strokeWidth={active ? 2.5 : 2} />
+                <span className="relative">
+                  <Icon size={21} className={active ? 'text-[#FA3728]' : 'text-slate-600'} strokeWidth={active ? 2.5 : 2} />
+                  {item.href === '/dashboard/messages' && <UnreadBadge count={unread} className="absolute -right-2 -top-1.5" />}
+                </span>
                 <span className={`text-[10px] ${active ? 'font-bold text-[#FA3728]' : 'font-medium text-slate-600'}`}>{item.label}</span>
               </Link>
             );
