@@ -48,7 +48,7 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
 
   const name = formatVendorName(vendor.name);
   const category = formatCategory(vendor.category);
-  const place = formatDistance(vendor.distanceKm) || vendor.city || vendor.location;
+  const place = formatDistance(vendor.distanceKm, vendor.distanceApprox) || vendor.area || vendor.city || vendor.location;
   const meta = [category, place].filter(Boolean).join(' • ') || 'Verified vendor';
 
   return (

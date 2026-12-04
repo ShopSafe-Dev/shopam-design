@@ -34,7 +34,7 @@ export default function ProductCard({
   const price = parseFloat(product.price) || 0;
   const image = product.images?.[0]?.image_url;
   const shopName = product.owner_name || 'ShopSafeNG vendor';
-  const place = formatDistance(product.distance_km) || product.shop_city || '';
+  const place = formatDistance(product.distance_km, product.distance_approx) || product.shop_area || product.shop_city || '';
 
   return (
     <motion.article

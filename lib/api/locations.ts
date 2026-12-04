@@ -7,6 +7,7 @@ import apiClient from './config';
  * The position is sent with each request and is not stored by the backend.
  */
 
+/** mode 'city' = a state, optionally narrowed to one LGA (the backend stores the LGA as `city`). */
 export type LocationFilter =
   | { mode: 'any' }
   | { mode: 'city'; state: string; city?: string }
@@ -22,10 +23,18 @@ export interface ShopLocations {
 
 export interface VendorLocation {
   state: string;
+  /** The LGA. `city` carries the same value for older code. */
+  lga: string;
   city: string;
+  /** A ward of the LGA, or ''. */
+  area: string;
   has_pin: boolean;
   latitude: number | null;
   longitude: number | null;
+  /** How "near me" places the shop: 'pin' (exact), 'area' / 'lga' (approximate), '' (no location yet). */
+  search_point: '' | 'pin' | 'area' | 'lga';
+  /** How far off the approximate point may be, in km (0 for a pin). */
+  precision_km: number;
   updated_at: string | null;
   states: string[];
 }
@@ -53,9 +62,13 @@ export function sameLocation(a: LocationFilter, b: LocationFilter): boolean {
   return JSON.stringify(locationParams(a)) === JSON.stringify(locationParams(b)) && a.mode === b.mode;
 }
 
-/** "350 m away", "2.4 km away", "18 km away". */
-export function formatDistance(km: number | null | undefined): string {
+/**
+ * "350 m away", "2.4 km away", "18 km away".
+ * approx (the shop has no pin, its area/LGA centre was used): "about 4 km away", never metres.
+ */
+export function formatDistance(km: number | null | undefined, approx?: boolean | null): string {
   if (km === null || km === undefined || !Number.isFinite(km)) return '';
+  if (approx) return km < 1.5 ? 'nearby' : `about ${Math.round(km)} km away`;
   if (km < 1) return `${Math.max(100, Math.round((km * 1000) / 50) * 50)} m away`;
   return `${km < 10 ? km.toFixed(1) : Math.round(km)} km away`;
 }
@@ -71,15 +84,26 @@ export const locationsService = {
     return (await apiClient.get<VendorLocation>('/api/accounts/profile/vendor-location')).data;
   },
 
-  /** Vendor: set state/city, and optionally the pin (both coordinates) or clear it. */
+  /** Vendor: set state, LGA, optional area, and optionally the pin (both coordinates) or clear it. */
   async saveMine(body: {
     state: string;
-    city: string;
+    lga: string;
+    area?: string;
     latitude?: number;
     longitude?: number;
     clear_pin?: boolean;
   }): Promise<VendorLocation> {
     return (await apiClient.put<VendorLocation>('/api/accounts/profile/vendor-location', body)).data;
+  },
+
+  /** Reference list for the vendor form: LGAs of a state. */
+  async lgas(state: string): Promise<string[]> {
+    return (await apiClient.get<{ lgas: string[] }>('/api/accounts/places', { params: { state } })).data.lgas;
+  },
+
+  /** Reference list for the vendor form: areas (wards) of an LGA. */
+  async areas(state: string, lga: string): Promise<string[]> {
+    return (await apiClient.get<{ areas: string[] }>('/api/accounts/places', { params: { state, lga } })).data.areas;
   },
 };
 

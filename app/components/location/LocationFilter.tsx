@@ -139,7 +139,7 @@ export default function LocationFilter({
                 [
                   ['any', 'Anywhere'],
                   ['near', 'Near me'],
-                  ['city', 'City'],
+                  ['city', 'Area'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -184,8 +184,8 @@ export default function LocationFilter({
                   ))}
                 </div>
                 <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
-                  Your position is used only to find nearby shops and is not saved. Only shops that set a map pin can
-                  show up here.
+                  Your position is used only to find nearby shops and is not saved. Shops without a map pin are placed
+                  in the middle of their area, so their distance shows as &ldquo;about&rdquo;.
                 </p>
                 {geoError && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{geoError}</p>}
                 <button
@@ -239,7 +239,7 @@ export default function LocationFilter({
                     </label>
                     {state && (
                       <div>
-                        <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">City</span>
+                        <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-500">LGA</span>
                         <div className="max-h-48 space-y-0.5 overflow-y-auto pr-1">
                           {[{ city: '', shops: stateOptions.find((s) => s.state === state)?.shops ?? 0 }, ...cities].map((c) => {
                             const chosen = city === c.city;
