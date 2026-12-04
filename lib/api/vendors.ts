@@ -23,6 +23,14 @@ export interface Vendor {
   followers: number;
   verified: boolean;
   isFollowing: boolean;
+  /** Shop's state, LGA (`city`) and area (a ward), when the vendor set them. */
+  state: string;
+  city: string;
+  area: string;
+  /** Only when the list was filtered "near me". */
+  distanceKm: number | null;
+  /** True when the shop has no pin and its area/LGA centre was used. */
+  distanceApprox: boolean;
 }
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -51,7 +59,9 @@ export function normalizeVendor(raw: any): Vendor {
     category: formatCategory(
       asString(raw?.business_category_display) || asString(raw?.business_category) || asString(raw?.category)
     ),
-    location: asString(raw?.business_address) || asString(raw?.location) || asString(raw?.city) || asString(raw?.state) || asString(user?.city),
+    location:
+      [asString(raw?.area) || asString(raw?.city), asString(raw?.state)].filter(Boolean).join(', ') ||
+      asString(raw?.business_address) || asString(raw?.location) || asString(user?.city),
     bio: asString(raw?.bio) || asString(raw?.description) || asString(raw?.business_description),
     avatar: asString(raw?.logo) || asString(raw?.logo_url) || asString(raw?.avatar) || asString(raw?.profile_pic) || asString(user?.profile_pic),
     cover: asString(raw?.cover_image) || asString(raw?.cover_image_url) || asString(raw?.banner) || asString(raw?.cover),
@@ -61,6 +71,11 @@ export function normalizeVendor(raw: any): Vendor {
     followers: asNumber(raw?.followers_count ?? raw?.follower_count ?? raw?.followers),
     verified: Boolean(raw?.is_verified ?? raw?.verified ?? raw?.cac_verified ?? raw?.is_cac_verified),
     isFollowing: Boolean(raw?.is_following ?? raw?.following ?? raw?.is_followed),
+    state: asString(raw?.state),
+    city: asString(raw?.city),
+    area: asString(raw?.area),
+    distanceKm: typeof raw?.distance_km === 'number' ? raw.distance_km : null,
+    distanceApprox: Boolean(raw?.distance_approx),
   };
 }
 

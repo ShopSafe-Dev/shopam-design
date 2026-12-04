@@ -1,12 +1,15 @@
 import type { Vendor } from '@/lib/api';
 
-export type VendorSort = 'top-rated' | 'most-reviewed' | 'name';
+export type VendorSort = 'top-rated' | 'most-reviewed' | 'name' | 'nearest';
 
 export const VENDOR_SORTS: { id: VendorSort; label: string }[] = [
   { id: 'top-rated', label: 'Top rated' },
   { id: 'most-reviewed', label: 'Most reviewed' },
   { id: 'name', label: 'Name (A–Z)' },
 ];
+
+/** Offered only while the "near me" filter is on. */
+export const NEAREST_SORT: { id: VendorSort; label: string } = { id: 'nearest', label: 'Nearest' };
 
 /** Maps the shared category-pill slugs to keywords found in vendor categories. */
 const CATEGORY_KEYWORDS: Record<string, string[]> = {

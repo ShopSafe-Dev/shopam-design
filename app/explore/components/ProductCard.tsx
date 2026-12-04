@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ShoppingCart, Star } from 'lucide-react';
 import type { Product } from '@/lib/api';
+import { formatDistance } from '@/lib/api/locations';
 
 function Stars({ value }: { value: number }) {
   return (
@@ -33,6 +34,7 @@ export default function ProductCard({
   const price = parseFloat(product.price) || 0;
   const image = product.images?.[0]?.image_url;
   const shopName = product.owner_name || 'ShopSafeNG vendor';
+  const place = formatDistance(product.distance_km, product.distance_approx) || product.shop_area || product.shop_city || '';
 
   return (
     <motion.article
@@ -76,7 +78,10 @@ export default function ProductCard({
 
         {/* Details — shop name, title, rating, price (shop.app stack) */}
         <div className="mt-2.5 flex flex-1 flex-col">
-          <p className="truncate text-[11px] text-slate-500">{shopName}</p>
+          <p className="truncate text-[11px] text-slate-500">
+            {shopName}
+            {place && <span className="text-slate-400"> · {place}</span>}
+          </p>
 
           <h3 className="mt-0.5 line-clamp-2 text-[13px] font-semibold leading-snug text-ink">
             {product.title}

@@ -9,8 +9,11 @@ import AppHeader from '../components/AppHeader';
 import SearchBar from '../components/home/SearchBar';
 import CategoryPills from '../components/home/CategoryPills';
 import VendorCard from './components/VendorCard';
-import { VENDOR_SORTS, matchesCategory, type VendorSort } from './data';
+import { NEAREST_SORT, VENDOR_SORTS, matchesCategory, type VendorSort } from './data';
 import BottomNav from '../components/BottomNav';
+import LocationFilter from '../components/location/LocationFilter';
+import { useLocationFilter } from '@/lib/location/useLocationFilter';
+import { ANYWHERE, locationLabel, locationParams } from '@/lib/api/locations';
 
 export default function VendorsPage() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -19,12 +22,21 @@ export default function VendorsPage() {
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [sort, setSort] = useState<VendorSort>('top-rated');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const { location, setLocation, ready: locationReady } = useLocationFilter();
+  const sorts = location.mode === 'near' ? [NEAREST_SORT, ...VENDOR_SORTS] : VENDOR_SORTS;
+
+  // Near me: nearest first by default; leaving it drops the Nearest sort.
+  useEffect(() => {
+    if (location.mode === 'near') setSort('nearest');
+    else setSort((s) => (s === 'nearest' ? 'top-rated' : s));
+  }, [location.mode]);
 
   useEffect(() => {
+    if (!locationReady) return;
     let active = true;
     setLoading(true);
     vendorsService
-      .getVendors({ page_size: 50 })
+      .getVendors({ page_size: 50, ...locationParams(location) })
       .then((res) => {
         if (active) setVendors(res.results);
       })
@@ -37,7 +49,7 @@ export default function VendorsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [location, locationReady]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -52,6 +64,8 @@ export default function VendorsPage() {
     });
 
     switch (sort) {
+      case 'nearest':
+        return [...list].sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
       case 'most-reviewed':
         return [...list].sort((a, b) => b.reviews - a.reviews);
       case 'name':
@@ -69,13 +83,14 @@ export default function VendorsPage() {
   };
 
   const hasActiveFilters =
-    query.trim() !== '' || selectedCategories.length > 0 || verifiedOnly;
+    query.trim() !== '' || selectedCategories.length > 0 || verifiedOnly || location.mode !== 'any';
 
   const clearFilters = () => {
     setQuery('');
     setSelectedCategories([]);
     setSort('top-rated');
     setVerifiedOnly(false);
+    setLocation(ANYWHERE);
   };
 
   return (
@@ -110,14 +125,15 @@ export default function VendorsPage() {
           />
         </div>
 
-        {/* Mobile sort */}
-        <div className="mt-5 flex justify-end lg:hidden">
+        {/* Location + mobile sort */}
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <LocationFilter value={location} onChange={setLocation} />
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as VendorSort)}
-            className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-ink"
+            className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-ink lg:hidden"
           >
-            {VENDOR_SORTS.map((option) => (
+            {sorts.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
               </option>
@@ -153,7 +169,11 @@ export default function VendorsPage() {
               <div className="rounded-3xl border border-dashed border-slate-200 py-24 text-center">
                 <p className="text-lg font-semibold text-ink">No shops found</p>
                 <p className="mt-1 text-sm text-slate-600">
-                  Try a different search or clear your filters.
+                  {location.mode === 'near'
+                    ? `No shops ${locationLabel(location).toLowerCase()} of you yet. Try a bigger distance.`
+                    : location.mode === 'city'
+                      ? `No shops in ${locationLabel(location)} yet.`
+                      : 'Try a different search or clear your filters.'}
                 </p>
                 {hasActiveFilters && (
                   <button
@@ -198,7 +218,7 @@ export default function VendorsPage() {
                   Sort by
                 </h3>
                 <div className="space-y-1">
-                  {VENDOR_SORTS.map((option) => {
+                  {sorts.map((option) => {
                     const active = sort === option.id;
                     return (
                       <button

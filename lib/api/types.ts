@@ -165,6 +165,16 @@ export interface ProductService {
   updated_at: string;
   average_rating: string;
   review_count: string;
+  /** Where the shop is. Empty when the vendor has not set a location. */
+  shop_state?: string;
+  /** The shop's LGA. */
+  shop_city?: string;
+  /** A ward of the LGA, or ''. */
+  shop_area?: string;
+  /** Only when the list was filtered "near me": rounded distance to the shop. */
+  distance_km?: number | null;
+  /** True when the shop has no pin and its area/LGA centre was used. */
+  distance_approx?: boolean | null;
 }
 
 // Backward-compat alias

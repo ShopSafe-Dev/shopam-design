@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { BadgeCheck, Banknote, Clock, FileText, ImagePlus, Loader2, Lock, LogOut, Phone, ShieldCheck, Store } from 'lucide-react';
-import { authService } from '@/lib/api';
-import { accountsApi } from '@/lib/api/endpoints/accounts';
+import { apiClient, authService } from '@/lib/api';
 import type { Bank, BankDetails, BankLookup, VerificationInfo } from '@/lib/api';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import Field from '../components/Field';
+import LocationSection from './LocationSection';
 import ChangePasswordModal from '@/app/components/auth/ChangePasswordModal';
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
@@ -25,13 +25,6 @@ function apiError(err: unknown, fallback: string): string {
     if (flat.length) return flat.join(' ');
   }
   return fallback;
-}
-
-function pickId(res: unknown): string | null {
-  const r = (res ?? {}) as Record<string, unknown>;
-  const nested = (typeof r.verification === 'object' ? r.verification : r.data) as Record<string, unknown> | undefined;
-  const id = nested?.id ?? r.id ?? r.verification_id;
-  return typeof id === 'string' ? id : null;
 }
 
 function SectionTitle({ icon: Icon, title, note }: { icon: typeof Store; title: string; note?: string }) {
@@ -132,22 +125,15 @@ function VerifyRow({
     if (withDocument && !file) return setError('Attach the document first.');
     setBusy(true);
     try {
-      const body =
-        kind === 'cac' ? { verification_type: kind, cac_number: v } : kind === 'tin' ? { verification_type: kind, tin_number: v } : { verification_type: kind, address: v };
-      const res = await accountsApi.submitVerificationCreate(body);
+      // Details and document go in ONE request: the server only records the submission if the document
+      // stored successfully, so a failed upload never leaves a "pending" verification without its file.
+      const form = new FormData();
+      form.append('verification_type', kind);
+      form.append(kind === 'cac' ? 'cac_number' : kind === 'tin' ? 'tin_number' : 'address', v);
+      if (withDocument && file) form.append('files', file);
+      await apiClient.post('/api/accounts/submit-verification', form);
       setSubmitted(true); // the server locks this section as soon as the submit succeeds
-      if (withDocument && file) {
-        const id = pickId(res);
-        if (!id) {
-          setNote('Submitted. The server did not return a verification id, so the document could not be attached. Contact support.');
-        } else {
-          try {
-            await accountsApi.vendorDocumentsCreate({ verification: id, files: [file] });
-          } catch (e) {
-            setNote(`Submitted, but the document did not upload: ${apiError(e, 'upload failed')}`);
-          }
-        }
-      }
+      setFile(null);
     } catch (err) {
       const msg = apiError(err, 'Could not submit. Try again.');
       setError(msg);
@@ -553,6 +539,9 @@ export default function SettingsPage() {
         <>
           {/* Logo */}
           <LogoSection logo={vendor.logo} name={vendor.name} onChanged={reload} />
+
+          {/* Shop location (city filter + near me) */}
+          <LocationSection />
 
           {/* Business identity (locked) */}
           <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">

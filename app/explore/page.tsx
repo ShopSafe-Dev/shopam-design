@@ -11,6 +11,9 @@ import CategoryPills from '../components/home/CategoryPills';
 import ProductCard from './components/ProductCard';
 import FilterDropdown from './components/FilterDropdown';
 import BottomNav from '../components/BottomNav';
+import LocationFilter from '../components/location/LocationFilter';
+import { useLocationFilter } from '@/lib/location/useLocationFilter';
+import { locationLabel, locationParams } from '@/lib/api/locations';
 
 export default function ExplorePage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -24,6 +27,7 @@ export default function ExplorePage() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const { location, setLocation, ready: locationReady } = useLocationFilter();
 
   // Pick up deep-link params from the homepage: ?q= (search) and ?category= (category slug)
   useEffect(() => {
@@ -34,11 +38,12 @@ export default function ExplorePage() {
     if (category) setSelectedCategories([category]);
   }, []);
 
-  // Fetch products when filters change
+  // Fetch products when filters change (after the saved location filter has been read)
   useEffect(() => {
+    if (!locationReady) return;
     loadProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCategories, searchQuery, page]);
+  }, [selectedCategories, searchQuery, page, location, locationReady]);
 
   const loadProducts = async () => {
     setLoading(true);
@@ -48,10 +53,11 @@ export default function ExplorePage() {
       let response;
 
       if (searchQuery) {
-        response = await productsService.searchProducts(searchQuery, {
-          page,
-          page_size: 20,
-        } as any);
+        response = await productsService.searchProducts(
+          searchQuery,
+          { page, page_size: 20 } as any,
+          locationParams(location)
+        );
       } else {
         const filters: any = {
           page,
@@ -63,6 +69,7 @@ export default function ExplorePage() {
         }
 
         filters.ordering = '-created_at';
+        Object.assign(filters, locationParams(location));
 
         response = await productsService.getProducts(filters);
       }
@@ -208,6 +215,14 @@ export default function ExplorePage() {
               />
             </div>
 
+            <LocationFilter
+              value={location}
+              onChange={(f) => {
+                setLocation(f);
+                setPage(1);
+              }}
+            />
+
             {hasActiveFilters && (
               <button
                 type="button"
@@ -253,7 +268,11 @@ export default function ExplorePage() {
             <div className="py-24 text-center">
               <p className="text-lg font-semibold text-ink">No products found</p>
               <p className="mt-1 text-sm text-slate-500">
-                Try a different search or clear your filters.
+                {location.mode === 'near'
+                  ? `No shops with products ${locationLabel(location).toLowerCase()} of you yet. Try a bigger distance.`
+                  : location.mode === 'city'
+                    ? `Nothing from shops in ${locationLabel(location)} yet. Try another place or Anywhere.`
+                    : 'Try a different search or clear your filters.'}
               </p>
             </div>
           ) : (

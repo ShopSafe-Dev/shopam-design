@@ -41,7 +41,7 @@ const nextConfig = {
           // Send origin only on same-origin requests; omit it on cross-origin
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           // Restrict access to sensitive device APIs
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
           // Allow browsers to prefetch DNS for linked origins (performance + security balance)
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
         ],
