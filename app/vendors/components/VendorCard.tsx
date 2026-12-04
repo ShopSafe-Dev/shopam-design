@@ -8,6 +8,7 @@ import { authService, followsService } from '@/lib/api';
 import type { Vendor } from '@/lib/api';
 import { DEV_AUTH_BYPASS } from '@/lib/devAuth';
 import { compactNumber, formatCategory, formatVendorName } from '@/lib/format';
+import { formatDistance } from '@/lib/api/locations';
 
 export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; index?: number }) {
   const [following, setFollowing] = useState(vendor.isFollowing);
@@ -47,7 +48,8 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
 
   const name = formatVendorName(vendor.name);
   const category = formatCategory(vendor.category);
-  const meta = [category, vendor.location].filter(Boolean).join(' • ') || 'Verified vendor';
+  const place = formatDistance(vendor.distanceKm) || vendor.city || vendor.location;
+  const meta = [category, place].filter(Boolean).join(' • ') || 'Verified vendor';
 
   return (
     <motion.article

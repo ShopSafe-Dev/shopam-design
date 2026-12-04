@@ -165,6 +165,11 @@ export interface ProductService {
   updated_at: string;
   average_rating: string;
   review_count: string;
+  /** Where the shop is. Empty when the vendor has not set a location. */
+  shop_state?: string;
+  shop_city?: string;
+  /** Only when the list was filtered "near me": rounded distance to the shop. */
+  distance_km?: number | null;
 }
 
 // Backward-compat alias

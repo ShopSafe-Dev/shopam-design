@@ -101,9 +101,14 @@ export const productsService = {
    * Uses /api/commerce/search/?q= (the dedicated search endpoint) which also
    * returns matching vendors. The products list endpoint does NOT support ?search.
    */
-  async searchProducts(query: string, filters?: ProductFilters): Promise<PaginatedResponse<ProductService>> {
+  async searchProducts(
+    query: string,
+    filters?: ProductFilters,
+    extra?: Record<string, string>
+  ): Promise<PaginatedResponse<ProductService>> {
     const response = await apiClient.get<any>(API_ENDPOINTS.SEARCH, {
       params: {
+        ...extra,
         q: query,
         ...(filters?.item_type && { item_type: filters.item_type }),
         ...(filters?.min_price && { min_price: filters.min_price }),
