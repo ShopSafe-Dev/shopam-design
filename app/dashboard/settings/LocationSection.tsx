@@ -19,8 +19,9 @@ const selectCls =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-ink disabled:bg-slate-50 disabled:text-slate-400';
 
 /**
- * Shop location: state -> LGA -> area (ward, optional), all from the official list, plus an optional map pin.
- * Without a pin, "near me" uses the centre of the area (or LGA), so the distance shoppers see is approximate.
+ * Shop location. Easiest path: "Use my current location" at the shop. The pin fills in state, LGA and area by
+ * itself (nearest ward on the official list); the vendor only checks it. Without a pin, the vendor picks state ->
+ * LGA -> area from the list and "near me" uses the centre of that area, so distances show as approximate.
  * Shoppers never see the pin itself.
  */
 export default function LocationSection() {
@@ -38,6 +39,7 @@ export default function LocationSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [found, setFound] = useState('');
 
   const fill = (v: VendorLocation) => {
     setLoc(v);
@@ -94,11 +96,21 @@ export default function LocationSection() {
   const takePin = async () => {
     setLocating(true);
     setError('');
+    setFound('');
     touch();
     try {
       const p = await currentPosition();
       setPin(p);
       setPinChanged(true);
+      try {
+        const place = await locationsService.nearest(p.lat, p.lng);
+        setState(place.state);
+        setLga(place.lga);
+        setArea(place.area);
+        setFound(`${place.area}, ${place.lga}, ${place.state}`);
+      } catch (e) {
+        setError(apiError(e, 'Pin set, but the area could not be found. Choose it from the list below.'));
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -166,6 +178,44 @@ export default function LocationSection() {
         </div>
       ) : (
         <div className="space-y-4 px-4 py-4">
+          <div className="rounded-xl bg-slate-50 px-3 py-3">
+            <p className="text-sm font-semibold text-ink">At the shop now?</p>
+            <p className="mt-0.5 text-xs text-slate-600">
+              {pin
+                ? pinChanged
+                  ? 'Pin taken from this device. Check the area below, then save.'
+                  : 'Pin set: nearby shoppers see your exact distance.'
+                : 'Tap the button and we fill in your state, LGA and area from your position. Your exact pin is never shown.'}
+              {pin && pin.accuracy ? ` Accurate to about ${Math.round(pin.accuracy)} m.` : ''}
+            </p>
+            {found && (
+              <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-700">
+                Found: <span className="font-semibold text-ink">{found}</span>. If that is wrong, change it below.
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={takePin}
+                disabled={locating}
+                className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-black disabled:opacity-60"
+              >
+                {locating ? <Loader2 size={13} className="animate-spin" /> : <LocateFixed size={13} />}
+                {locating ? 'Finding you...' : pin ? 'Move pin to where I am now' : 'Use my current location'}
+              </button>
+              {pin && (
+                <button
+                  type="button"
+                  onClick={removePin}
+                  className="rounded-full px-3 py-2 text-xs font-semibold text-slate-600 hover:text-red-600"
+                >
+                  Remove pin
+                </button>
+              )}
+            </div>
+          </div>
+
+          <p className="text-xs font-semibold text-slate-600">{pin ? 'Your area' : 'Not at the shop? Choose your area'}</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-slate-600">State</span>
@@ -234,40 +284,6 @@ export default function LocationSection() {
             Areas are the official wards of your LGA. Picking one puts you much closer to the right spot when you have no
             pin.
           </p>
-
-          <div className="rounded-xl bg-slate-50 px-3 py-3">
-            <p className="text-sm font-semibold text-ink">Map pin</p>
-            {pin ? (
-              <p className="mt-0.5 text-xs text-slate-600">
-                {pinChanged ? 'New pin taken from this device. Save to use it.' : 'Set.'}
-                {pin.accuracy ? ` Accurate to about ${Math.round(pin.accuracy)} m.` : ''}
-              </p>
-            ) : (
-              <p className="mt-0.5 text-xs text-slate-600">
-                Not set. Shops with a pin show their exact distance to nearby shoppers. Set it while you are at the shop.
-              </p>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={takePin}
-                disabled={locating}
-                className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold text-white hover:bg-black disabled:opacity-60"
-              >
-                {locating ? <Loader2 size={13} className="animate-spin" /> : <LocateFixed size={13} />}
-                {locating ? 'Finding you...' : pin ? 'Move pin to where I am now' : 'Use my current location'}
-              </button>
-              {pin && (
-                <button
-                  type="button"
-                  onClick={removePin}
-                  className="rounded-full px-3 py-2 text-xs font-semibold text-slate-600 hover:text-red-600"
-                >
-                  Remove pin
-                </button>
-              )}
-            </div>
-          </div>
 
           <p className="text-xs text-slate-600">
             <span className="font-semibold text-ink">Near-me position: </span>
