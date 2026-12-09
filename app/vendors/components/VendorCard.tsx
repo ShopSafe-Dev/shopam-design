@@ -67,7 +67,7 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
               {vendor.cover ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={vendor.cover}
+                  src={vendor.avatar || vendor.cover}
                   alt={name}
                   loading="lazy"
                   className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
