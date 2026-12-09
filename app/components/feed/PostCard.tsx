@@ -34,6 +34,7 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
   const router = useRouter();
   const { user } = useUser();
   const demo = isDemoPost(post);
+  const textOnly = !post.image;
   const isOwn = !!user && !!post.vendorUserId && user.id === post.vendorUserId;
 
   const needSignIn = () => router.push(`/auth/signin?redirect=${encodeURIComponent('/feed')}`);
@@ -140,9 +141,18 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
       {/* Header — vendor • date */}
       <div className="flex items-center justify-between px-3.5 py-3">
         <Link href={vendorHref} className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#FA3728] to-[#E31B23] ring-1 ring-slate-900/5">
-            <span className="text-sm font-bold text-white">{post.vendorName[0]}</span>
-          </div>
+          {post.vendorLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={post.vendorLogo}
+              alt=""
+              className="h-9 w-9 rounded-full object-cover ring-1 ring-slate-900/5"
+            />
+          ) : (
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#FA3728] to-[#E31B23] ring-1 ring-slate-900/5">
+              <span className="text-sm font-bold text-white">{post.vendorName[0]}</span>
+            </div>
+          )}
           <div>
             <div className="flex items-center gap-1.5">
               <h3 className="text-sm font-bold text-ink">{post.vendorName}</h3>
@@ -174,24 +184,42 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
         )}
       </div>
 
-      {/* Image — large rounded square */}
-      <Link href={vendorHref} className="block px-3.5">
-        <div className="relative aspect-square overflow-hidden rounded-2xl bg-slate-100">
-          {post.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={post.image}
-              alt={`${post.vendorName} post`}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 text-slate-300">
-              <MessageCircle size={28} />
-            </div>
-          )}
+      {/* Media: photo, video, or (no media) the text itself, Facebook-style */}
+      {textOnly ? (
+        <div className="px-3.5">
+          <p
+            className={`whitespace-pre-wrap break-words text-ink ${
+              post.caption.length <= 120
+                ? 'rounded-2xl bg-gradient-to-br from-[#FA3728] to-[#E31B23] px-5 py-10 text-center text-xl font-bold leading-snug text-white'
+                : 'text-[15px] leading-relaxed'
+            }`}
+          >
+            {expanded || post.caption.length <= 400 ? post.caption : `${post.caption.slice(0, 400)}… `}
+            {!expanded && post.caption.length > 400 && (
+              <button onClick={() => setExpanded(true)} className="font-medium text-slate-400 hover:text-slate-600">
+                see more
+              </button>
+            )}
+          </p>
         </div>
-      </Link>
+      ) : post.mediaType === 'video' ? (
+        <div className="px-3.5">
+          <video
+            src={post.image}
+            controls
+            playsInline
+            preload="metadata"
+            className="aspect-square w-full rounded-2xl bg-black object-contain"
+          />
+        </div>
+      ) : (
+        <Link href={vendorHref} className="block px-3.5">
+          <div className="relative aspect-square overflow-hidden rounded-2xl bg-slate-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={post.image} alt={`${post.vendorName} post`} loading="lazy" className="h-full w-full object-cover" />
+          </div>
+        </Link>
+      )}
 
       {/* Actions + caption */}
       <div className="px-3.5 pb-3.5 pt-3">
@@ -232,7 +260,8 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
           </button>
         </div>
 
-        {/* Caption */}
+        {/* Caption (text-only posts show their text above instead) */}
+        {!textOnly && (
         <div className="mt-2.5 text-sm leading-relaxed text-slate-700">
           <Link href={vendorHref} className="font-bold text-ink">
             {post.vendorName}
@@ -263,6 +292,7 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
             </>
           )}
         </div>
+        )}
 
         {/* Tags */}
         {post.tags.length > 0 && (

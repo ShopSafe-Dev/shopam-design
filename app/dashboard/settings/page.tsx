@@ -8,6 +8,7 @@ import type { Bank, BankDetails, BankLookup, VerificationInfo } from '@/lib/api'
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import Field from '../components/Field';
 import LocationSection from './LocationSection';
+import BannerSection from './BannerSection';
 import ChangePasswordModal from '@/app/components/auth/ChangePasswordModal';
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
@@ -539,6 +540,9 @@ export default function SettingsPage() {
         <>
           {/* Logo */}
           <LogoSection logo={vendor.logo} name={vendor.name} onChanged={reload} />
+
+          {/* Shop banner (header of the shop page and shop cards) */}
+          <BannerSection banner={vendor.banner} onChanged={reload} />
 
           {/* Shop location (city filter + near me) */}
           <LocationSection />

@@ -82,9 +82,20 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
                       backgroundSize: '16px 16px',
                     }}
                   />
-                  <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/80 text-sm font-black text-[#FA3728] shadow-sm ring-1 ring-white/90">
-                    {name[0]}
-                  </span>
+                  {vendor.avatar ? (
+                    // No banner yet: show the shop's logo instead of its first letter.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={vendor.avatar}
+                      alt={name}
+                      loading="lazy"
+                      className="relative h-1/2 w-1/2 rounded-2xl object-cover shadow-sm ring-1 ring-white/90 transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                    />
+                  ) : (
+                    <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/80 text-sm font-black text-[#FA3728] shadow-sm ring-1 ring-white/90">
+                      {name[0]}
+                    </span>
+                  )}
                 </div>
               )}
             </div>

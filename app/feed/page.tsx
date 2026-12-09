@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Home, Hash, ArrowRight, Loader2 } from 'lucide-react';
+import { Home, Hash, ArrowRight, Loader2, ArrowUp } from 'lucide-react';
 import { authService, postsService, productsService, vendorsService } from '@/lib/api';
 import type { ProductService, Vendor } from '@/lib/api';
 import AppHeader from '../components/AppHeader';
 import PostCard from '../components/feed/PostCard';
 import { toFeedPost, type FeedPost } from '../components/feed/data';
 import BottomNav from '../components/BottomNav';
+import { useLiveFeed } from '@/lib/feed/useLiveFeed';
 
 export default function FeedPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -44,6 +45,12 @@ export default function FeedPage() {
   useEffect(() => {
     void loadPage(page);
   }, [page, loadPage]);
+
+  // New posts arrive live (push when signed in, a 60 s check otherwise).
+  const { pendingCount, showPending } = useLiveFeed(posts, setPosts, {
+    enabled: !loading || posts.length > 0,
+    signedIn: isAuthenticated,
+  });
 
   const tabs = [{ id: 'for-you', label: 'For you', icon: Home }];
   const activeTab = 'for-you';
@@ -102,6 +109,18 @@ export default function FeedPage() {
 
           {/* Center — the feed timeline */}
           <div className="mx-auto w-full max-w-xl">
+            {pendingCount > 0 && (
+              <div className="pointer-events-none sticky top-20 z-30 flex justify-center">
+                <button
+                  type="button"
+                  onClick={showPending}
+                  className="pointer-events-auto mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#FA3728] px-4 py-2 text-sm font-bold text-white shadow-lg shadow-[#FA3728]/30 transition-transform hover:scale-105"
+                >
+                  <ArrowUp size={15} />
+                  {pendingCount === 1 ? '1 new post' : `${pendingCount} new posts`}
+                </button>
+              </div>
+            )}
             <div className="space-y-5">
               {posts.map((post, index) => (
                 <PostCard key={post.id} post={post} index={index} />
