@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Camera, Loader2, MapPin, Package } from 'lucide-react';
+import { Camera, ImagePlus, Loader2, MapPin, Package } from 'lucide-react';
 import Link from 'next/link';
 import { authService, productsService } from '@/lib/api';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import BusinessCover from '@/app/components/BusinessCover';
 import type { ProductService } from '@/lib/api';
 import ProductCard from '@/app/explore/components/ProductCard';
+import { BANNER_RULES, checkBanner, removeBanner, uploadBanner } from '@/lib/vendor/banner';
 
 export default function VendorProfilePage() {
   const { vendor, loading: profileLoading, error: profileError, reload } = useVendorProfile();
@@ -17,8 +18,43 @@ export default function VendorProfilePage() {
     category: vendor?.category ?? '',
     location: vendor?.address ?? '',
     logo: vendor?.logo ?? null,
+    banner: vendor?.banner ?? null,
     cacVerified: !!vendor?.cacVerified,
   };
+  const bannerInput = useRef<HTMLInputElement>(null);
+  const [bannerBusy, setBannerBusy] = useState(false);
+  const [bannerError, setBannerError] = useState('');
+
+  async function onBannerPicked(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setBannerError('');
+    const problem = await checkBanner(f);
+    if (problem) return setBannerError(problem);
+    setBannerBusy(true);
+    try {
+      await uploadBanner(f);
+      reload();
+    } catch (err) {
+      setBannerError((err as Error).message);
+    } finally {
+      setBannerBusy(false);
+    }
+  }
+
+  async function onBannerRemove() {
+    setBannerError('');
+    setBannerBusy(true);
+    try {
+      await removeBanner();
+      reload();
+    } catch (err) {
+      setBannerError((err as Error).message);
+    } finally {
+      setBannerBusy(false);
+    }
+  }
   const [products, setProducts] = useState<ProductService[]>([]);
   const logoInput = useRef<HTMLInputElement>(null);
   const [logoBusy, setLogoBusy] = useState(false);
@@ -61,7 +97,7 @@ export default function VendorProfilePage() {
 
   return (
     <div className="space-y-6">
-      {/* Cover + identity: everything here comes from the vendor profile (edit it in Settings) */}
+      {/* Banner + identity. Logo and banner are changed right here; the rest of the details in Settings. */}
       {profileError ? (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
           {profileError}
@@ -69,10 +105,44 @@ export default function VendorProfilePage() {
         </div>
       ) : (
         <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white">
-          {profileLoading ? (
-            <div className="h-40 animate-pulse bg-slate-100 sm:h-56" />
-          ) : (
-            <BusinessCover name={profile.name} showName={false} className="h-40 sm:h-56" />
+          <div className="relative">
+            {profileLoading ? (
+              <div className="h-40 animate-pulse bg-slate-100 sm:h-56" />
+            ) : profile.banner ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={profile.banner} alt={`${profile.name} banner`} className="h-40 w-full object-cover sm:h-56" />
+            ) : (
+              <BusinessCover name={profile.name} showName={false} className="h-40 sm:h-56" />
+            )}
+            {!profileLoading && (
+              <div className="absolute right-3 top-3 flex items-center gap-2">
+                {profile.banner && !bannerBusy && (
+                  <button
+                    type="button"
+                    onClick={onBannerRemove}
+                    className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur hover:text-red-600"
+                  >
+                    Remove
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => bannerInput.current?.click()}
+                  disabled={bannerBusy}
+                  title={BANNER_RULES.hint}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-ink shadow-sm backdrop-blur hover:bg-white disabled:opacity-60"
+                >
+                  {bannerBusy ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
+                  {profile.banner ? 'Change banner' : 'Add banner'}
+                </button>
+              </div>
+            )}
+            <input ref={bannerInput} type="file" accept={BANNER_RULES.types.join(',')} className="hidden" onChange={onBannerPicked} />
+          </div>
+          {bannerError && (
+            <p role="alert" className="mx-4 mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 sm:mx-6">
+              {bannerError} <span className="text-red-600/80">{BANNER_RULES.hint}</span>
+            </p>
           )}
           <div className="relative px-4 pb-4 sm:px-6">
             <div className="relative -mt-12 h-24 w-24 sm:-mt-14 sm:h-28 sm:w-28">

@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Home, Hash, ArrowRight, Loader2, ArrowUp } from 'lucide-react';
-import { authService, postsService, productsService, vendorsService } from '@/lib/api';
+import { Home, Hash, ArrowRight, Loader2, ArrowUp, Users } from 'lucide-react';
+import { authService, productsService, vendorsService } from '@/lib/api';
 import type { ProductService, Vendor } from '@/lib/api';
 import AppHeader from '../components/AppHeader';
 import PostCard from '../components/feed/PostCard';
 import { toFeedPost, type FeedPost } from '../components/feed/data';
 import BottomNav from '../components/BottomNav';
 import { useLiveFeed } from '@/lib/feed/useLiveFeed';
+import { personalFeedApi, type FeedTab } from '@/lib/feed/api';
+import InterestPicker from '../components/feed/InterestPicker';
 
 export default function FeedPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -20,31 +22,55 @@ export default function FeedPage() {
   const [failed, setFailed] = useState(false);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [newProducts, setNewProducts] = useState<ProductService[]>([]);
+  const [tab, setTab] = useState<FeedTab>('foryou');
+  const [signedOutFollowing, setSignedOutFollowing] = useState(false);
+  const [trendingTags, setTrendingTags] = useState<{ name: string; posts: number }[]>([]);
 
   useEffect(() => {
     setIsAuthenticated(!!authService.getCurrentUser());
+    personalFeedApi.trendingHashtags().then(setTrendingTags).catch(() => {});
     vendorsService.getVendors({ page_size: 5 }).then((r) => setVendors(r.results)).catch(() => {});
     productsService.getProducts({ page: 1, page_size: 4, ordering: '-created_at' }).then((r) => setNewProducts(r.results)).catch(() => {});
   }, []);
 
-  const loadPage = useCallback(async (p: number) => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const res = await postsService.getPosts({ page: p, page_size: 10 });
-      const mapped = (res.results ?? []).map(toFeedPost);
-      setPosts((prev) => (p === 1 ? mapped : [...prev, ...mapped]));
-      setHasMore(!!res.next);
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // "For you" is ranked for this person on the server (social/feed.py); "Following" is newest first.
+  const loadPage = useCallback(
+    async (p: number) => {
+      setLoading(true);
+      setFailed(false);
+      try {
+        const res = await personalFeedApi.feed(tab, p, 10);
+        const mapped = (res.results ?? []).map(toFeedPost);
+        setPosts((prev) => (p === 1 ? mapped : [...prev, ...mapped.filter((m) => !prev.some((x) => x.id === m.id))]));
+        setHasMore(!!res.next);
+        setSignedOutFollowing(!!res.signed_out);
+      } catch {
+        setFailed(true);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [tab]
+  );
 
   useEffect(() => {
     void loadPage(page);
   }, [page, loadPage]);
+
+  const switchTab = (t: FeedTab) => {
+    if (t === tab) return;
+    setPosts([]);
+    setPage(1);
+    setTab(t);
+    window.scrollTo({ top: 0 });
+  };
+
+  // Drop a hidden post (or every post of a hidden shop) from the list.
+  const onHide = (kind: 'post' | 'shop', post: FeedPost) => {
+    if (kind === 'shop') {
+      setTimeout(() => setPosts((prev) => prev.filter((p) => p.id === post.id || p.vendorProfileId !== post.vendorProfileId)), 1500);
+    }
+  };
 
   // New posts arrive live (push when signed in, a 60 s check otherwise).
   const { pendingCount, showPending } = useLiveFeed(posts, setPosts, {
@@ -52,10 +78,10 @@ export default function FeedPage() {
     signedIn: isAuthenticated,
   });
 
-  const tabs = [{ id: 'for-you', label: 'For you', icon: Home }];
-  const activeTab = 'for-you';
-
-  const trendingTags = ['fashion', 'african', 'dress', 'tech', 'earbuds', 'food', 'beauty', 'books'];
+  const tabs: { id: FeedTab; label: string; icon: typeof Home }[] = [
+    { id: 'foryou', label: 'For you', icon: Home },
+    { id: 'following', label: 'Following', icon: Users },
+  ];
 
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink antialiased">
@@ -70,33 +96,35 @@ export default function FeedPage() {
           <aside className="hidden self-start lg:sticky lg:top-24 lg:block">
             <div className="rounded-2xl border border-slate-200/70 bg-white p-2">
               <nav className="space-y-0.5">
-                {tabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const active = activeTab === tab.id;
+                {tabs.map((t) => {
+                  const Icon = t.icon;
+                  const active = t.id === tab;
                   return (
                     <button
-                      key={tab.id}
+                      key={t.id}
+                      onClick={() => switchTab(t.id)}
                       className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
                         active ? 'bg-ink text-white' : 'text-slate-600 hover:bg-slate-50'
                       }`}
                     >
                       <Icon size={17} />
-                      {tab.label}
+                      {t.label}
                     </button>
                   );
                 })}
               </nav>
             </div>
 
+            {trendingTags.length > 0 && (
             <div className="mt-4 rounded-2xl border border-slate-200/70 bg-white p-4">
               <h2 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-400">
                 Trending tags
               </h2>
               <div className="flex flex-wrap gap-1.5">
-                {trendingTags.map((tag) => (
+                {trendingTags.map(({ name: tag }) => (
                   <Link
                     key={tag}
-                    href={`/explore?q=${encodeURIComponent(tag)}`}
+                    href={`/tags/${encodeURIComponent(tag)}`}
                     className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-[#FA3728]/10 hover:text-[#FA3728]"
                   >
                     <Hash size={10} />
@@ -105,10 +133,26 @@ export default function FeedPage() {
                 ))}
               </div>
             </div>
+            )}
           </aside>
 
           {/* Center — the feed timeline */}
           <div className="mx-auto w-full max-w-xl">
+            {isAuthenticated && <InterestPicker onSaved={() => { setPage(1); void loadPage(1); }} />}
+
+            {/* Tabs (mobile; the left rail has them on large screens) */}
+            <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200 lg:hidden">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => switchTab(t.id)}
+                  className={`rounded-full py-2 text-sm font-bold transition-colors ${tab === t.id ? 'bg-ink text-white' : 'text-slate-600'}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
             {pendingCount > 0 && (
               <div className="pointer-events-none sticky top-20 z-30 flex justify-center">
                 <button
@@ -123,7 +167,7 @@ export default function FeedPage() {
             )}
             <div className="space-y-5">
               {posts.map((post, index) => (
-                <PostCard key={post.id} post={post} index={index} />
+                <PostCard key={post.id} post={post} index={index} onHide={onHide} />
               ))}
             </div>
 
@@ -138,8 +182,16 @@ export default function FeedPage() {
             )}
             {!loading && !failed && posts.length === 0 && (
               <div className="mt-8 rounded-3xl border border-dashed border-slate-200 py-14 text-center">
-                <p className="text-base font-semibold text-ink">No posts yet</p>
-                <p className="mt-1 text-sm text-slate-500">Posts from vendors will show up here.</p>
+                <p className="text-base font-semibold text-ink">
+                  {tab === 'following' ? (signedOutFollowing ? 'Sign in to see shops you follow' : 'Nothing from shops you follow yet') : 'No posts yet'}
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  {tab === 'following'
+                    ? signedOutFollowing
+                      ? 'Follow shops and hashtags to build this feed.'
+                      : 'Follow shops and hashtags, and their new posts land here.'
+                    : 'Posts from vendors will show up here.'}
+                </p>
               </div>
             )}
             {!loading && hasMore && (

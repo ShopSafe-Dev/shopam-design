@@ -51,3 +51,81 @@ export const errorText = (e: unknown, fallback: string): string => {
   const msg = Array.isArray(first) ? first[0] : first;
   return typeof msg === 'string' ? msg : fallback;
 };
+
+/* ───────────── Personalised feed and hashtags (backend: social/feed.py) ───────────── */
+
+export type FeedTab = 'foryou' | 'following';
+
+export interface FeedPage {
+  count: number;
+  next: string | null;
+  results: unknown[];
+  /** Following tab while signed out. */
+  signed_out?: boolean;
+}
+
+export interface FeedInterests {
+  categories: string[];
+  options: { id: string; label: string }[];
+  show_picker: boolean;
+  hashtags: string[];
+}
+
+export interface HashtagPage extends FeedPage {
+  hashtag: string;
+  posts: number;
+  followers: number;
+  is_following: boolean;
+}
+
+export const MAX_HASHTAGS = 5;
+
+/** Same rule as the backend: #word, letters/numbers/_ , 2 to 30 long, case does not matter. */
+export function hashtagsIn(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/#([A-Za-z0-9_]{2,30})(?![A-Za-z0-9_])/g)) {
+    const name = m[1].toLowerCase();
+    if (!out.includes(name)) out.push(name);
+  }
+  return out;
+}
+
+export const personalFeedApi = {
+  async feed(tab: FeedTab, page = 1, pageSize = 10): Promise<FeedPage> {
+    return (await apiClient.get<FeedPage>('/api/posts/feed', { params: { tab, page, page_size: pageSize } })).data;
+  },
+  async interests(): Promise<FeedInterests> {
+    return (await apiClient.get<FeedInterests>('/api/posts/interests')).data;
+  },
+  async saveInterests(categories: string[]): Promise<FeedInterests> {
+    return (await apiClient.put<FeedInterests>('/api/posts/interests', { categories })).data;
+  },
+  async skipInterests(): Promise<void> {
+    await apiClient.post('/api/posts/interests/skip', {});
+  },
+  async notInterested(postId: string): Promise<void> {
+    await apiClient.post(`/api/posts/socialposts/${encodeURIComponent(postId)}/not-interested`, {});
+  },
+  /** "Seen" for the do-not-repeat rule (signed in only; failures are ignored). */
+  seen(postId: string): void {
+    apiClient.post(`/api/posts/socialposts/${encodeURIComponent(postId)}/seen`, {}).catch(() => {});
+  },
+  async hideShop(vendorProfileId: string): Promise<void> {
+    await apiClient.post('/api/posts/hidden-shops', { vendor_profile_id: vendorProfileId });
+  },
+  async unhideShop(vendorProfileId: string): Promise<void> {
+    await apiClient.delete(`/api/posts/hidden-shops/${encodeURIComponent(vendorProfileId)}`);
+  },
+  async trendingHashtags(): Promise<{ name: string; posts: number }[]> {
+    return (await apiClient.get<{ results: { name: string; posts: number }[] }>('/api/posts/hashtags/trending')).data.results;
+  },
+  async hashtag(name: string, page = 1): Promise<HashtagPage> {
+    return (await apiClient.get<HashtagPage>(`/api/posts/hashtags/${encodeURIComponent(name)}`, { params: { page } })).data;
+  },
+  async followHashtag(name: string): Promise<void> {
+    await apiClient.post(`/api/posts/hashtags/${encodeURIComponent(name)}/follow`, {});
+  },
+  async unfollowHashtag(name: string): Promise<void> {
+    await apiClient.delete(`/api/posts/hashtags/${encodeURIComponent(name)}/follow`);
+  },
+};

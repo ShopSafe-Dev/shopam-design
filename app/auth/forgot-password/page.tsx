@@ -38,7 +38,7 @@ export default function ForgotPasswordPage() {
       setError(
         err.response?.data?.detail ||
         err.response?.data?.message ||
-        'Failed to send reset link. Please check your email address.'
+        'Could not send the request. Please try again.'
       );
     }
   };
@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
       <AuthShell
         align="center"
         title="Check your email"
-        subtitle={<>We sent a password reset link to <span className="font-semibold text-ink">{email}</span>.</>}
+        subtitle={<>If an account exists for <span className="font-semibold text-ink">{email}</span>, a password reset link has been sent to it.</>}
       >
         <div className="flex flex-col items-center gap-5 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-ink text-white">

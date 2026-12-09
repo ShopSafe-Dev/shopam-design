@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Heart, MessageCircle, Share2, Bookmark, Check, UserPlus } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, Check, UserPlus, MoreHorizontal, EyeOff, Store } from 'lucide-react';
 import { compactNumber } from '@/lib/format';
-import { feedApi, isAuthError } from '@/lib/feed/api';
+import { feedApi, isAuthError, personalFeedApi } from '@/lib/feed/api';
 import { useUser } from '@/lib/auth/useUser';
 import { isDemoPost, type FeedPost } from './data';
 import CommentsSheet from './CommentsSheet';
@@ -17,7 +17,16 @@ import { reportPostView } from '@/lib/analytics/events';
  * Shared post card used by the Feed and the vendor shop "Posts" tab.
  * Keeps its own like / save / expand state.
  */
-export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: number }) {
+export default function PostCard({
+  post,
+  index = 0,
+  onHide,
+}: {
+  post: FeedPost;
+  index?: number;
+  /** Called after "Not interested" (kind 'post') or "Hide this shop" (kind 'shop') so the list can drop it. */
+  onHide?: (kind: 'post' | 'shop', post: FeedPost) => void;
+}) {
   const [liked, setLiked] = useState(!!post.isLiked);
   const [saved, setSaved] = useState(!!post.isSaved);
   const [expanded, setExpanded] = useState(false);
@@ -31,6 +40,8 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
   const [following, setFollowing] = useState(!!post.isFollowing);
   const [followId, setFollowId] = useState<string | null>(post.myFollowId ?? null);
   const [followBusy, setFollowBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [hidden, setHidden] = useState<'' | 'post' | 'shop'>('');
   const router = useRouter();
   const { user } = useUser();
   const demo = isDemoPost(post);
@@ -117,7 +128,12 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
     let t: ReturnType<typeof setTimeout> | null = null;
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) t = setTimeout(() => { reportPostView(post.id); io.disconnect(); }, 1000);
+        if (entry.isIntersecting)
+          t = setTimeout(() => {
+            reportPostView(post.id);
+            if (user) personalFeedApi.seen(post.id); // "For you" does not repeat it
+            io.disconnect();
+          }, 1000);
         else if (t) clearTimeout(t);
       },
       { threshold: 0.5 }
@@ -127,7 +143,28 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
       if (t) clearTimeout(t);
       io.disconnect();
     };
-  }, [post.id, demo, isOwn]);
+  }, [post.id, demo, isOwn, user]);
+
+  const hide = async (kind: 'post' | 'shop') => {
+    setMenuOpen(false);
+    if (!user) return needSignIn();
+    try {
+      if (kind === 'post') await personalFeedApi.notInterested(post.id);
+      else if (post.vendorProfileId) await personalFeedApi.hideShop(post.vendorProfileId);
+      setHidden(kind);
+      onHide?.(kind, post);
+    } catch (e) {
+      if (isAuthError(e)) needSignIn();
+    }
+  };
+
+  if (hidden) {
+    return (
+      <div className="rounded-3xl border border-dashed border-slate-200 bg-white px-4 py-5 text-center text-sm text-slate-600">
+        {hidden === 'post' ? 'Got it. You will see fewer posts like this.' : `You will not see posts from ${post.vendorName} any more.`}
+      </div>
+    );
+  }
 
   return (
     <motion.article
@@ -170,6 +207,7 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
             )}
           </div>
         </Link>
+        <div className="flex items-center gap-1">
         {!demo && !isOwn && post.vendorProfileId && (
           <button
             onClick={() => void toggleFollow()}
@@ -182,6 +220,32 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
             {following ? 'Following' : 'Follow'}
           </button>
         )}
+        {!demo && !isOwn && user && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label="More options"
+              aria-expanded={menuOpen}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-ink"
+            >
+              <MoreHorizontal size={18} />
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 top-9 z-20 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1 shadow-lg">
+                <button type="button" onClick={() => void hide('post')} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-ink hover:bg-slate-50">
+                  <EyeOff size={15} className="text-slate-500" /> Not interested
+                </button>
+                {post.vendorProfileId && (
+                  <button type="button" onClick={() => void hide('shop')} className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-ink hover:bg-slate-50">
+                    <Store size={15} className="text-slate-500" /> Hide posts from this shop
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        </div>
       </div>
 
       {/* Media: photo, video, or (no media) the text itself, Facebook-style */}
@@ -300,7 +364,7 @@ export default function PostCard({ post, index = 0 }: { post: FeedPost; index?: 
             {post.tags.map((tag) => (
               <Link
                 key={tag}
-                href={`/explore?q=${encodeURIComponent(tag)}`}
+                href={`/tags/${encodeURIComponent(tag)}`}
                 className="text-[11px] font-medium text-[#FA3728] hover:underline"
               >
                 #{tag}

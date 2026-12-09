@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { BadgeCheck, Banknote, Clock, FileText, ImagePlus, Loader2, Lock, LogOut, Phone, ShieldCheck, Store } from 'lucide-react';
+import { BadgeCheck, Banknote, Clock, FileText, Loader2, Lock, LogOut, Phone, ShieldCheck, Store } from 'lucide-react';
 import { apiClient, authService } from '@/lib/api';
 import type { Bank, BankDetails, BankLookup, VerificationInfo } from '@/lib/api';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import Field from '../components/Field';
 import LocationSection from './LocationSection';
-import BannerSection from './BannerSection';
 import ChangePasswordModal from '@/app/components/auth/ChangePasswordModal';
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
@@ -199,76 +198,6 @@ function VerifyRow({
         </button>
       </div>
     </div>
-  );
-}
-
-function LogoSection({ logo, name, onChanged }: { logo: string | null; name: string; onChanged: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const pick = async (f: File | undefined) => {
-    setError('');
-    if (!f) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) return setError('Use a JPEG, PNG or WebP image.');
-    if (f.size > 5 * 1024 * 1024) return setError('Logo must be 5 MB or smaller.');
-    setBusy(true);
-    try {
-      await authService.uploadVendorLogo(f);
-      onChanged();
-    } catch (err) {
-      setError(apiError(err, 'Could not upload the logo.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      await authService.removeVendorLogo();
-      onChanged();
-    } catch (err) {
-      setError(apiError(err, 'Could not remove the logo.'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
-      <SectionTitle icon={ImagePlus} title="Logo" note="Shown on your shop, products and chats. JPEG, PNG or WebP, up to 5 MB." />
-      <div className="flex items-center gap-4 px-4 py-4">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-ink text-xl font-black text-white">
-          {logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={logo} alt="Business logo" className="h-full w-full object-cover" />
-          ) : (
-            (name || 'S').charAt(0).toUpperCase()
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-ink">{logo ? 'Logo uploaded' : 'No logo yet'}</p>
-          {error ? (
-            <p role="alert" className="mt-0.5 text-xs font-medium text-red-600">{error}</p>
-          ) : (
-            logo && !busy && (
-              <button type="button" onClick={remove} className="mt-0.5 text-xs font-semibold text-slate-500 underline hover:text-red-600">Remove logo</button>
-            )
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          disabled={busy}
-          className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink disabled:opacity-60"
-        >
-          {busy && <Loader2 size={13} className="animate-spin" />} {logo ? 'Change' : 'Upload'}
-        </button>
-        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
-      </div>
-    </section>
   );
 }
 
@@ -539,10 +468,7 @@ export default function SettingsPage() {
       ) : (
         <>
           {/* Logo */}
-          <LogoSection logo={vendor.logo} name={vendor.name} onChanged={reload} />
-
-          {/* Shop banner (header of the shop page and shop cards) */}
-          <BannerSection banner={vendor.banner} onChanged={reload} />
+          {/* Logo and banner are changed on the Profile page, right on the shop header. */}
 
           {/* Shop location (city filter + near me) */}
           <LocationSection />

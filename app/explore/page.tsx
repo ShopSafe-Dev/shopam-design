@@ -11,9 +11,8 @@ import CategoryPills from '../components/home/CategoryPills';
 import ProductCard from './components/ProductCard';
 import FilterDropdown from './components/FilterDropdown';
 import BottomNav from '../components/BottomNav';
-import LocationFilter from '../components/location/LocationFilter';
 import { useLocationFilter } from '@/lib/location/useLocationFilter';
-import { locationLabel, locationParams } from '@/lib/api/locations';
+import { ANYWHERE, locationLabel, locationParams } from '@/lib/api/locations';
 
 export default function ExplorePage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -131,7 +130,8 @@ export default function ExplorePage() {
     }
   };
 
-  const hasActiveFilters = selectedCategories.length > 0;
+  const activeCount = selectedCategories.length + (location.mode !== 'any' ? 1 : 0);
+  const hasActiveFilters = activeCount > 0;
 
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink antialiased">
@@ -196,9 +196,9 @@ export default function ExplorePage() {
               >
                 <SlidersHorizontal size={16} />
                 Filters
-                {hasActiveFilters && (
+                {activeCount > 0 && (
                   <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-bold">
-                    {selectedCategories.length}
+                    {activeCount}
                   </span>
                 )}
               </button>
@@ -209,25 +209,24 @@ export default function ExplorePage() {
                 onToggleCategory={toggleCategory}
                 onClearAll={() => {
                   setSelectedCategories([]);
+                  setLocation(ANYWHERE);
                   setPage(1);
                 }}
                 onClose={() => setShowFilters(false)}
+                location={location}
+                onLocationChange={(f) => {
+                  setLocation(f);
+                  setPage(1);
+                }}
               />
             </div>
-
-            <LocationFilter
-              value={location}
-              onChange={(f) => {
-                setLocation(f);
-                setPage(1);
-              }}
-            />
 
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={() => {
                   setSelectedCategories([]);
+                  setLocation(ANYWHERE);
                   setPage(1);
                 }}
                 className="hidden text-xs font-semibold text-slate-400 transition-colors hover:text-[#FA3728] sm:block"
