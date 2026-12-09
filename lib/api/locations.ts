@@ -101,6 +101,15 @@ export const locationsService = {
     return (await apiClient.get<{ lgas: string[] }>('/api/accounts/places', { params: { state } })).data.lgas;
   },
 
+  /** State, LGA and area (ward) nearest a point, worked out on the server from the place list. */
+  async nearest(lat: number, lng: number): Promise<{ state: string; lga: string; area: string; distance_km: number }> {
+    return (
+      await apiClient.get<{ state: string; lga: string; area: string; distance_km: number }>('/api/accounts/places', {
+        params: { lat: lat.toFixed(6), lng: lng.toFixed(6) },
+      })
+    ).data;
+  },
+
   /** Reference list for the vendor form: areas (wards) of an LGA. */
   async areas(state: string, lga: string): Promise<string[]> {
     return (await apiClient.get<{ areas: string[] }>('/api/accounts/places', { params: { state, lga } })).data.areas;
