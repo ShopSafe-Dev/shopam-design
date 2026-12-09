@@ -11,6 +11,7 @@ export type LiveTopic =
   | 'verification'
   | 'profile'
   | 'social'
+  | 'following'
   | 'notification'
   | 'dispute'
   | 'support'

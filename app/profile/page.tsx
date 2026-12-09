@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Bell,
@@ -13,7 +13,8 @@ import {
   Store,
   Scale,
 } from 'lucide-react';
-import { authService } from '@/lib/api';
+import { apiClient, authService } from '@/lib/api';
+import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import type { UserProfile } from '@/lib/api';
 import AppBar from '@/app/components/ui/AppBar';
 import BottomNav from '@/app/components/BottomNav';
@@ -57,9 +58,41 @@ function initialsOf(user: UserProfile): string {
   return `${first}${last}`.toUpperCase().trim();
 }
 
+interface MyStats {
+  following: number;
+  orders: number;
+  orders_in_progress: number;
+}
+
+function StatTile({ value, label, sub }: { value: number | null; label: string; sub?: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-center">
+      <p className="text-xl font-black text-ink">
+        {value == null ? <Loader2 size={18} className="mx-auto my-1 animate-spin text-slate-300" /> : value.toLocaleString()}
+      </p>
+      <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+      {sub && <p className="mt-0.5 text-[11px] text-slate-500">{sub}</p>}
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [ready, setReady] = useState(false);
+  const [stats, setStats] = useState<MyStats | null>(null);
+
+  // Silent refetch: keeps the last numbers on screen if a refresh fails.
+  const loadStats = useCallback(async () => {
+    const { data } = await apiClient.get<MyStats>('/api/accounts/me/stats');
+    setStats(data);
+  }, []);
+
+  useEffect(() => {
+    if (ready) void loadStats().catch(() => {});
+  }, [ready, loadStats]);
+
+  // Live: follow/unfollow on any device, or any order placed/changed. Also on focus and every 60 s as a fallback.
+  useLiveRefresh(loadStats, { enabled: ready, topics: ['following', 'order'], interval: 60_000 });
 
   useEffect(() => {
     const current = authService.getCurrentUser();
@@ -118,14 +151,12 @@ export default function ProfilePage() {
 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-center">
-            <p className="text-xl font-black text-ink">5</p>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Following</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-center">
-            <p className="text-xl font-black text-ink">12</p>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Orders</p>
-          </div>
+          <StatTile value={stats?.following ?? null} label="Following" />
+          <StatTile
+            value={stats?.orders ?? null}
+            label="Orders"
+            sub={stats && stats.orders_in_progress > 0 ? `${stats.orders_in_progress} in progress` : undefined}
+          />
         </div>
 
         {/* Account */}
