@@ -12,6 +12,8 @@ export interface VendorView {
   address: string;
   bio: string;
   logo: string | null;
+  /** Shop page header image (signed URL), or null. */
+  banner: string | null;
   cac: string;
   tin: string;
   phone: string;
@@ -35,6 +37,7 @@ function toView(user: UserProfile, vp: VendorProfile | undefined): VendorView {
     address: vp?.business_address ?? '',
     bio: vp?.bio ?? '',
     logo: vp?.logo ?? null,
+    banner: ((vp as unknown as { banner?: string | null })?.banner) ?? null,
     cac: vp?.cac_registration ?? '',
     tin: vp?.tin ?? '',
     phone: user.phone ?? '',
