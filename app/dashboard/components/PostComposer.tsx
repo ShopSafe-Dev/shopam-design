@@ -6,6 +6,7 @@ import { postsService, productsService } from '@/lib/api';
 import type { ProductService } from '@/lib/api';
 import { money } from '@/lib/order-steps';
 import { toFeedPost, type FeedPost } from '@/app/components/feed/data';
+import { MAX_HASHTAGS, hashtagsIn } from '@/lib/feed/api';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -24,6 +25,8 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
   const [mineError, setMineError] = useState('');
   const [picked, setPicked] = useState<ProductService[]>([]);
   const [filter, setFilter] = useState('');
+  const tags = hashtagsIn(caption);
+  const tooManyTags = tags.length > MAX_HASHTAGS;
 
   const openPicker = () => {
     setPickerOpen((v) => !v);
@@ -145,6 +148,12 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
               <p className="border-t border-slate-100 px-3 py-2 text-[11px] text-slate-600">{picked.length} of {MAX_PRODUCTS} selected. Buyers can add these to their cart straight from your post.</p>
             </div>
           )}
+          {tags.length > 0 && (
+            <p className={`mt-2 text-[11px] ${tooManyTags ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
+              Hashtags {tags.length}/{MAX_HASHTAGS}: {tags.map((t) => `#${t}`).join(' ')}
+              {tooManyTags && ` (remove ${tags.length - MAX_HASHTAGS})`}
+            </p>
+          )}
           {error && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">{error}</p>}
           <div className="mt-3 flex items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -159,7 +168,7 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
             <button
               type="button"
               onClick={submit}
-              disabled={!caption.trim() || busy}
+              disabled={!caption.trim() || busy || tooManyTags}
               className="flex items-center gap-2 rounded-full bg-[#FA3728] px-5 py-2 text-[13px] font-bold text-white transition-colors hover:bg-[#E31B23] disabled:opacity-50"
             >
               {busy && <Loader2 size={14} className="animate-spin" />} Post
