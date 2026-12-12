@@ -54,7 +54,8 @@ export const errorText = (e: unknown, fallback: string): string => {
 
 /* ───────────── Personalised feed and hashtags (backend: social/feed.py) ───────────── */
 
-export type FeedTab = 'foryou' | 'following';
+/** latest = public, newest first. foryou = ranked for you (signed out: most popular). following = signed in only. */
+export type FeedTab = 'foryou' | 'following' | 'latest';
 
 export interface FeedPage {
   count: number;
