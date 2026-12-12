@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Home, Hash, ArrowRight, Loader2, ArrowUp, Users } from 'lucide-react';
+import { Home, Hash, ArrowRight, Loader2, ArrowUp, Users, Clock, Flame } from 'lucide-react';
 import { authService, productsService, vendorsService } from '@/lib/api';
 import type { ProductService, Vendor } from '@/lib/api';
 import AppHeader from '../components/AppHeader';
@@ -22,12 +22,15 @@ export default function FeedPage() {
   const [failed, setFailed] = useState(false);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [newProducts, setNewProducts] = useState<ProductService[]>([]);
-  const [tab, setTab] = useState<FeedTab>('foryou');
+  // Unknown until we know whether the visitor is signed in: signed in starts on For you, signed out on Latest.
+  const [tab, setTab] = useState<FeedTab | null>(null);
   const [signedOutFollowing, setSignedOutFollowing] = useState(false);
   const [trendingTags, setTrendingTags] = useState<{ name: string; posts: number }[]>([]);
 
   useEffect(() => {
-    setIsAuthenticated(!!authService.getCurrentUser());
+    const signedIn = !!authService.getCurrentUser();
+    setIsAuthenticated(signedIn);
+    setTab(signedIn ? 'foryou' : 'latest');
     personalFeedApi.trendingHashtags().then(setTrendingTags).catch(() => {});
     vendorsService.getVendors({ page_size: 5 }).then((r) => setVendors(r.results)).catch(() => {});
     productsService.getProducts({ page: 1, page_size: 4, ordering: '-created_at' }).then((r) => setNewProducts(r.results)).catch(() => {});
@@ -36,6 +39,7 @@ export default function FeedPage() {
   // "For you" is ranked for this person on the server (social/feed.py); "Following" is newest first.
   const loadPage = useCallback(
     async (p: number) => {
+      if (!tab) return;
       setLoading(true);
       setFailed(false);
       try {
@@ -78,10 +82,17 @@ export default function FeedPage() {
     signedIn: isAuthenticated,
   });
 
-  const tabs: { id: FeedTab; label: string; icon: typeof Home }[] = [
-    { id: 'foryou', label: 'For you', icon: Home },
-    { id: 'following', label: 'Following', icon: Users },
-  ];
+  // Public tabs for everyone; For you (personal) and Following only make sense signed in.
+  const tabs: { id: FeedTab; label: string; icon: typeof Home }[] = isAuthenticated
+    ? [
+        { id: 'foryou', label: 'For you', icon: Home },
+        { id: 'following', label: 'Following', icon: Users },
+        { id: 'latest', label: 'Latest', icon: Clock },
+      ]
+    : [
+        { id: 'latest', label: 'Latest', icon: Clock },
+        { id: 'foryou', label: 'Popular', icon: Flame },
+      ];
 
   return (
     <div className="min-h-screen bg-canvas font-sans text-ink antialiased">
@@ -141,7 +152,7 @@ export default function FeedPage() {
             {isAuthenticated && <InterestPicker onSaved={() => { setPage(1); void loadPage(1); }} />}
 
             {/* Tabs (mobile; the left rail has them on large screens) */}
-            <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200 lg:hidden">
+            <div className={`mb-4 grid gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200 lg:hidden ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
               {tabs.map((t) => (
                 <button
                   key={t.id}
@@ -153,6 +164,16 @@ export default function FeedPage() {
                 </button>
               ))}
             </div>
+            {!isAuthenticated && tab && (
+              <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3">
+                <p className="text-sm text-slate-600">
+                  <span className="font-semibold text-ink">Sign in</span> for a feed picked for you and posts from shops you follow.
+                </p>
+                <Link href="/auth/signin" className="shrink-0 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#FA3728]">
+                  Sign in
+                </Link>
+              </div>
+            )}
             {pendingCount > 0 && (
               <div className="pointer-events-none sticky top-20 z-30 flex justify-center">
                 <button
@@ -171,7 +192,7 @@ export default function FeedPage() {
               ))}
             </div>
 
-            {loading && (
+            {(loading || !tab) && (
               <div className="mt-8 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-ink" /></div>
             )}
             {!loading && failed && (

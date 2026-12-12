@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Check, X, Truck, CheckCircle2, ShoppingBag } from 'lucide-react';
 import { money, SUGGESTED_SHIPPING_FEE } from '@/lib/order-steps';
 import type { UIOrder, ConversationMessage } from './order-transform';
+import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
 
 interface OrderConversationProps {
   order: UIOrder;
@@ -149,6 +150,9 @@ export default function OrderConversation({
                     <ItemRows items={msg.items} />
                     <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
                       <div className="flex justify-between text-xs text-slate-600"><span>Subtotal</span><span className="font-medium text-slate-700">{money(msg.subtotal ?? 0)}</span></div>
+                      {order.pricing && order.pricing.lines.length > 0 && (
+                        <OrderDiscounts orderId={order.id} pricing={order.pricing} viewer="vendor" />
+                      )}
                       {msg.shippingFee !== undefined && (
                         <div className="flex justify-between text-xs text-slate-600"><span>Delivery fee</span><span className="font-medium text-slate-700">{money(msg.shippingFee)}</span></div>
                       )}

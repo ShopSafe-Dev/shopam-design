@@ -19,6 +19,7 @@ import { money } from '@/lib/order-steps';
 import OrderProgress from '@/app/components/OrderProgress';
 import OrderSteps from '@/app/components/OrderSteps';
 import PaymentStep from './PaymentStep';
+import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
 
 /**
  * delivery: buyer gives delivery details
@@ -92,7 +93,9 @@ export default function CheckoutPage() {
   const totals = useMemo(() => {
     const total = Number(order?.grand_total) || 0;
     const deliveryFee = Number(order?.shipping_fee) || 0;
-    return { total, deliveryFee, subtotal: Math.max(0, total - deliveryFee) };
+    // Discounts are already taken off grand_total; show the subtotal before them, then each discount line.
+    const discounts = (order?.pricing?.lines ?? []).reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+    return { total, deliveryFee, subtotal: Math.max(0, total - deliveryFee + discounts) };
   }, [order]);
 
   const items = order?.items ?? [];
@@ -386,6 +389,12 @@ export default function CheckoutPage() {
                   <span>Subtotal</span>
                   <span className="font-medium text-slate-700">{money(totals.subtotal)}</span>
                 </div>
+                <OrderDiscounts
+                  orderId={orderId}
+                  pricing={order?.pricing}
+                  canEditCode={step === 'payment' || step === 'delivery' || step === 'waiting'}
+                  onChanged={() => void load(true)}
+                />
                 <div className="flex justify-between text-slate-500">
                   <span>Delivery fee</span>
                   <span className="font-medium text-slate-700">

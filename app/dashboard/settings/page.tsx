@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { BadgeCheck, Banknote, Clock, FileText, Loader2, Lock, LogOut, Phone, ShieldCheck, Store } from 'lucide-react';
+import { BadgeCheck, Banknote, Clock, FileText, Loader2, Lock, LogOut, Mail, Phone, ShieldCheck, Store } from 'lucide-react';
 import { apiClient, authService } from '@/lib/api';
 import type { Bank, BankDetails, BankLookup, VerificationInfo } from '@/lib/api';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import Field from '../components/Field';
 import LocationSection from './LocationSection';
+import EmailPreferences from '@/app/components/EmailPreferences';
 import ChangePasswordModal from '@/app/components/auth/ChangePasswordModal';
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
@@ -491,6 +492,12 @@ export default function SettingsPage() {
           <BankSection bank={vendor.bank} info={vendor.verification.bank} onChanged={reload} />
         </>
       )}
+
+      {/* Marketing emails (order, payout and security emails are always sent) */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+        <SectionTitle icon={Mail} title="Emails" note="Choose which ShopSafeNG emails you want. Switch any of them off at any time." />
+        <EmailPreferences />
+      </section>
 
       {/* Security */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">

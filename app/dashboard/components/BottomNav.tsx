@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Home, Newspaper, Package, ShoppingBag, User, MoreHorizontal, Wallet, Settings, LogOut, X, MessageCircle, BarChart3, LifeBuoy } from 'lucide-react';
+import { Home, Newspaper, Package, ShoppingBag, User, MoreHorizontal, Wallet, Settings, LogOut, X, MessageCircle, BarChart3, LifeBuoy, Tag } from 'lucide-react';
 import { authService } from '@/lib/api';
 import UnreadBadge from '@/app/components/chat/UnreadBadge';
 import { useUnreadTotal } from '@/lib/chat/hooks';
@@ -19,6 +19,7 @@ const PRIMARY = [
 
 const MORE = [
   { href: '/dashboard/products', label: 'Products', icon: Package },
+  { href: '/dashboard/sales', label: 'Sales & offers', icon: Tag },
   { href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 },
   { href: '/dashboard/profile', label: 'Profile', icon: User },
   { href: '/dashboard/earnings', label: 'Earnings', icon: Wallet },

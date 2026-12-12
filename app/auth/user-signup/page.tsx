@@ -22,6 +22,7 @@ function UserSignUpForm() {
     password: '',
     confirmPassword: '',
     agreeToTerms: false,
+    marketingOptIn: false,
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -54,6 +55,7 @@ function UserSignUpForm() {
         phone,
         first_name: formData.first_name || undefined,
         last_name: formData.last_name || undefined,
+        marketing_opt_in: formData.marketingOptIn,
       });
       setStatus('success');
       window.setTimeout(() => {
@@ -208,6 +210,18 @@ function UserSignUpForm() {
           </label>
           {fieldErrors.terms && <p className="mt-1.5 text-xs font-medium text-red-500">{fieldErrors.terms}</p>}
         </div>
+
+        {/* Marketing consent: optional and unticked by default (NDPA). */}
+        <label className="flex items-start gap-3 text-sm text-slate-500">
+          <input
+            type="checkbox"
+            checked={formData.marketingOptIn}
+            onChange={(e) => setFormData({ ...formData, marketingOptIn: e.target.checked })}
+            disabled={disabled}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#FA3728] focus:ring-[#FA3728]"
+          />
+          <span>Send me deals and updates by email. You can unsubscribe at any time.</span>
+        </label>
 
         <button
           type="submit"

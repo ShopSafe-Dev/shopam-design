@@ -70,6 +70,14 @@ apiClient.interceptors.response.use(
     if (unauthorized) {
       clearAccessToken();
       clearUser();
+      // A stale session must not blank public pages (feed, products, vendors): repeat a read once as a guest.
+      // Endpoints that need sign-in answer 401 again and the caller handles it as before.
+      const anon = original as (RetryConfig & { _anonRetried?: boolean }) | undefined;
+      if (anon && !anon._anonRetried && (anon.method ?? 'get').toLowerCase() === 'get') {
+        anon._anonRetried = true;
+        anon.headers.delete('Authorization');
+        return apiClient(anon);
+      }
     }
     return Promise.reject(error);
   }

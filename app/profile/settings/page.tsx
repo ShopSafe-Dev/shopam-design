@@ -18,6 +18,7 @@ import ConfirmTypeModal from '@/app/components/ui/ConfirmTypeModal';
 import ChangePasswordModal from '@/app/components/auth/ChangePasswordModal';
 import Switch from '@/app/components/ui/Switch';
 import BottomNav from '@/app/components/BottomNav';
+import EmailPreferences from '@/app/components/EmailPreferences';
 
 type IconType = React.ComponentType<{ size?: number }>;
 
@@ -92,7 +93,7 @@ export default function CustomerSettingsPage() {
 
   const [form, setForm] = useState({ first_name: '', last_name: '', username: '', phone: '' });
   const [profileError, setProfileError] = useState('');
-  const [prefs, setPrefs] = useState({ orders: true, messages: true, promos: false });
+  const [prefs, setPrefs] = useState({ orders: true, messages: true });
 
   useEffect(() => {
     const user = authService.getCurrentUser();
@@ -200,12 +201,13 @@ export default function CustomerSettingsPage() {
               checked={prefs.messages}
               onChange={() => setPrefs((p) => ({ ...p, messages: !p.messages }))}
             />
-            <ToggleRow
-              title="Promotions & offers"
-              subtitle="Deals from shops you follow"
-              checked={prefs.promos}
-              onChange={() => setPrefs((p) => ({ ...p, promos: !p.promos }))}
-            />
+          </div>
+        </section>
+
+        <section className="space-y-2">
+          <SectionLabel>Emails</SectionLabel>
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+            <EmailPreferences />
           </div>
         </section>
 

@@ -1,4 +1,4 @@
-import { Home, Newspaper, Package, ShoppingBag, Wallet, User, Settings, MessageCircle, BarChart3, LifeBuoy } from 'lucide-react';
+import { Home, Newspaper, Package, ShoppingBag, Wallet, User, Settings, MessageCircle, BarChart3, LifeBuoy, Tag } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export interface NavItem {
@@ -11,6 +11,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Home', icon: Home },
   { href: '/dashboard/posts', label: 'Posts', icon: Newspaper },
   { href: '/dashboard/products', label: 'Products', icon: Package },
+  { href: '/dashboard/sales', label: 'Sales & offers', icon: Tag },
   { href: '/dashboard/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/dashboard/messages', label: 'Messages', icon: MessageCircle },
   { href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 },

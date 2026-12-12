@@ -51,6 +51,8 @@ export interface UIOrder {
   avatarColor: string;
   unreadCount?: number;
   messages: ConversationMessage[];
+  /** Discounts on the order (promos app): shop sales and ShopSafeNG promos. */
+  pricing?: APIOrder['pricing'];
 }
 
 /* ─────────────── Status mapping ─────────────── */
@@ -111,7 +113,9 @@ export function transformOrder(order: APIOrder): UIOrder {
 
   const deliveryFee = order.shipping_fee ? parseFloat(order.shipping_fee) : 0;
   const grandTotal = parseFloat(order.grand_total || '0') || 0;
-  const subtotal = Math.max(0, grandTotal - deliveryFee);
+  // grand_total already has discounts taken off; the subtotal shown is before them (lines listed separately).
+  const discounts = (order.pricing?.lines ?? []).reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
+  const subtotal = Math.max(0, grandTotal - deliveryFee + discounts);
 
   const messages: ConversationMessage[] = [];
 
@@ -187,5 +191,6 @@ export function transformOrder(order: APIOrder): UIOrder {
     avatarColor: AVATAR_COLORS[colorIndex],
     unreadCount: order.status === 'pending_vendor_review' ? 1 : undefined,
     messages,
+    pricing: order.pricing ?? null,
   };
 }
