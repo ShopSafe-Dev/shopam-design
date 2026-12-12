@@ -11,6 +11,8 @@ export interface UserRegister {
   phone_country_code?: string;
   phone?: string;
   profile_pic?: File;
+  /** Signup box "Send me deals and updates". Unticked by default. */
+  marketing_opt_in?: boolean;
 }
 
 // Matches /api/accounts/register/vendor/ → VendorRegisterRequest schema
@@ -29,6 +31,7 @@ export interface VendorRegister {
   tin?: string;                 // writeOnly
   business_address?: string;    // writeOnly — optional per spec
   logo?: File;                  // binary — sent as multipart when present
+  marketing_opt_in?: boolean;   // signup box, unticked by default
 }
 
 export interface LoginRequest {
@@ -175,6 +178,8 @@ export interface ProductService {
   distance_km?: number | null;
   /** True when the shop has no pin and its area/LGA centre was used. */
   distance_approx?: boolean | null;
+  /** Best live sale from the shop (promos app). */
+  sale?: ProductSale | null;
 }
 
 // Backward-compat alias
@@ -333,6 +338,42 @@ export interface Order {
   delivery_proof_image: string | null;
   delivered_at: string | null;
   created_at: string;
+  /** Discounts (promos app). null for orders placed before promos existed. */
+  pricing?: OrderPricing | null;
+}
+
+export interface OrderDiscountLine {
+  label: string;
+  title: string;
+  item_id: string | null;
+  amount: string;
+  /** vendor = a shop sale (lowers the shop's takings); platform = a ShopSafeNG promo (vendor payout unchanged). */
+  funded_by: 'vendor' | 'platform';
+}
+
+export interface OrderPricing {
+  vendor_discount: string;
+  platform_discount: string;
+  promo_code: string;
+  promo_name: string;
+  lines: OrderDiscountLine[];
+  /** e.g. why a promo no longer applies after the vendor changed the order. */
+  note: string;
+  locked: boolean;
+}
+
+/** Best live shop sale on a product card. */
+export interface ProductSale {
+  id: string;
+  name: string;
+  kind: 'percent' | 'fixed' | 'bogo';
+  label: string;
+  /** Price after the sale (same basis as `price`); null for buy-X-get-Y. */
+  price_after: string | null;
+  percent: number | null;
+  ends_at: string | null;
+  /** true when the sale needs a minimum spend or item count in the shop. */
+  conditions: boolean;
 }
 
 export interface OrderItem {
@@ -351,6 +392,8 @@ export interface OrderItem {
 export interface CreateOrderRequest {
   target_type: 'cart' | 'subcart' | 'item';
   target_id: string;
+  /** ShopSafeNG promo code. On a single shop a code that does not work stops the order (400 promo_code). */
+  promo_code?: string;
 }
 
 export interface OrderFilters {

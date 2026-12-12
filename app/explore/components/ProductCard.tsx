@@ -101,9 +101,19 @@ export default function ProductCard({
               </span>
             </div>
 
-            <p className="mt-1 text-sm font-bold tracking-tight text-ink">
-              ₦{price.toLocaleString()}
-            </p>
+            {product.sale?.price_after != null && !product.sale.conditions ? (
+              <p className="mt-1 text-sm">
+                <span className="font-bold tracking-tight text-[#FA3728]">₦{(parseFloat(product.sale.price_after) || 0).toLocaleString()}</span>{' '}
+                <span className="text-[11px] text-slate-400 line-through">₦{price.toLocaleString()}</span>
+              </p>
+            ) : (
+              <p className="mt-1 text-sm font-bold tracking-tight text-ink">
+                ₦{price.toLocaleString()}
+              </p>
+            )}
+            {product.sale && (
+              <p className="mt-0.5 truncate text-[11px] font-semibold text-emerald-700">{product.sale.label}</p>
+            )}
           </div>
         </div>
       </Link>

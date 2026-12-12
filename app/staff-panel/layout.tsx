@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, FileText, Home, LogOut, MessageCircle, Scale, ShieldCheck, User, UserCog, Wallet } from 'lucide-react';
+import { Bell, FileText, Home, LogOut, Megaphone, Percent, MessageCircle, Scale, ShieldCheck, User, UserCog, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { authService } from '@/lib/api';
 import { staffApi } from '@/lib/api/endpoints/staff';
@@ -17,6 +17,8 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/staff-panel/moderation', label: 'Orders & accounts', icon: UserCog },
   { href: '/staff-panel/payouts', label: 'Finance', icon: Wallet },
   { href: '/staff-panel/reviews', label: 'Reviews', icon: FileText },
+  { href: '/staff-panel/promos', label: 'Promotions', icon: Percent },
+  { href: '/staff-panel/marketing', label: 'Marketing', icon: Megaphone },
   { href: '/staff-panel/mailer', label: 'Mailer', icon: Bell },
   { href: '/staff-panel/staff', label: 'Staff', icon: User },
 ];

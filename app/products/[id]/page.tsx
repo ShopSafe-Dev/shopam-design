@@ -465,9 +465,26 @@ export default function ProductDetailPage() {
 
             {/* Price */}
             <div className="mt-5">
-              <span className="text-3xl font-black tracking-tight text-ink">
-                ₦{price.toLocaleString()}
-              </span>
+              {product.sale?.percent != null && !product.sale.conditions && product.sale.kind === 'percent' ? (
+                // A % sale applies to the whole price (variant and add-ons too); show it on what is selected.
+                <span className="flex items-baseline gap-2">
+                  <span className="text-3xl font-black tracking-tight text-[#FA3728]">
+                    ₦{Math.round(price * (1 - product.sale.percent / 100)).toLocaleString()}
+                  </span>
+                  <span className="text-base text-slate-400 line-through">₦{price.toLocaleString()}</span>
+                </span>
+              ) : (
+                <span className="text-3xl font-black tracking-tight text-ink">
+                  ₦{price.toLocaleString()}
+                </span>
+              )}
+              {product.sale && (
+                <p className="mt-1.5 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                  {product.sale.name}: {product.sale.label}
+                  {product.sale.conditions ? ' (conditions apply)' : ''}
+                  {product.sale.ends_at ? ` · ends ${new Date(product.sale.ends_at).toLocaleDateString()}` : ''}
+                </p>
+              )}
               <p className="mt-1.5 text-xs text-slate-400">
                 {product.tax_inclusive ? 'Price includes VAT · ' : ''}Shipping calculated at checkout
               </p>

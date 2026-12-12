@@ -17,6 +17,8 @@ export interface BusinessData {
   tin: string;
   logo: File | null;
   logoPreview: string;
+  /** "Send me deals and updates" box: optional, unticked by default. */
+  marketing_opt_in: boolean;
 }
 
 export type BusinessCategory = 'fashion' | 'food_drinks' | 'beauty_hair' | 'home_living' | 'baby_kids' | 'books_stationery' | 'health_wellness';

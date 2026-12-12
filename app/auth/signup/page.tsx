@@ -39,6 +39,7 @@ export default function VendorSignUpPage() {
     tin: '',
     logo: null,
     logoPreview: '',
+    marketing_opt_in: false,
   });
 
   const handleSubmit = async () => {
@@ -75,6 +76,7 @@ export default function VendorSignUpPage() {
         cac_registration: businessData.cac_registration || undefined,
         tin: businessData.tin || undefined,
         logo: businessData.logo || undefined,
+        marketing_opt_in: businessData.marketing_opt_in,
       });
 
       setIsSubmitting(false);

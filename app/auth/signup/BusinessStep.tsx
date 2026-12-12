@@ -122,6 +122,18 @@ export default function BusinessStep({
         </div>
       </div>
 
+      {/* Marketing consent: optional and unticked by default (NDPA). */}
+      <label className="mt-4 flex items-start gap-3 text-sm text-slate-500">
+        <input
+          type="checkbox"
+          checked={businessData.marketing_opt_in}
+          onChange={(e) => onChange({ ...businessData, marketing_opt_in: e.target.checked })}
+          disabled={isSubmitting}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#FA3728] focus:ring-[#FA3728]"
+        />
+        <span>Send me seller tips, deals and updates by email. You can unsubscribe at any time.</span>
+      </label>
+
       <div className="mt-5 sm:mt-6 space-y-2.5 sm:space-y-3">
         <button
           type="button"
