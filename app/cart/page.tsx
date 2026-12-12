@@ -5,7 +5,7 @@ import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Trash2, Plus, Minus, MessageCircle, ShoppingBag, Loader2, Tag, X, Sparkles } from 'lucide-react';
+import { Trash2, Plus, Minus, ShoppingBag, Loader2, Tag, X, Sparkles } from 'lucide-react';
 import { cartService } from '@/lib/api/cart';
 import { ordersService, authService } from '@/lib/api';
 import { Cart, SubCart } from '@/lib/api/types';
@@ -176,7 +176,7 @@ export default function CartPage() {
       const msg = Array.isArray(v) ? v[0] : v;
       if (typeof msg === 'string') return msg;
     }
-    return 'Could not start this order. Please try again.';
+    return 'Could not place this order. Please try again.';
   };
 
   const placeAll = async () => {
@@ -425,9 +425,9 @@ export default function CartPage() {
                     {placingVendor === subcart.id ? (
                       <Loader2 size={16} className="animate-spin" />
                     ) : (
-                      <MessageCircle size={16} />
+                      <ShoppingBag size={16} />
                     )}
-                    {placingVendor === subcart.id ? 'Starting…' : isGuest ? 'Sign in to order' : 'Order via chat'}
+                    {placingVendor === subcart.id ? 'Placing…' : isGuest ? 'Sign in to order' : 'Place order'}
                   </button>
                 </div>
               </motion.div>
@@ -445,8 +445,8 @@ export default function CartPage() {
               disabled={placingAll || !!placingVendor}
               className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-black disabled:opacity-60"
             >
-              {placingAll ? <Loader2 size={16} className="animate-spin" /> : <MessageCircle size={16} />}
-              {placingAll ? 'Starting…' : 'Order from all shops'}
+              {placingAll ? <Loader2 size={16} className="animate-spin" /> : <ShoppingBag size={16} />}
+              {placingAll ? 'Placing…' : 'Order from all shops'}
             </button>
           </div>
         )}

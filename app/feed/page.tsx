@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Home, Hash, ArrowRight, Loader2, ArrowUp, Users, Clock, Flame } from 'lucide-react';
+import { Home, Hash, Loader2, ArrowUp, Users, Clock, Flame } from 'lucide-react';
 import { authService, productsService, vendorsService } from '@/lib/api';
 import type { ProductService, Vendor } from '@/lib/api';
 import AppHeader from '../components/AppHeader';
@@ -311,16 +311,6 @@ export default function FeedPage() {
               </div>
             </div>
 
-            <Link
-              href="/chats"
-              className="mt-4 flex items-center justify-between rounded-2xl bg-ink p-4 text-white transition-colors hover:bg-[#FA3728]"
-            >
-              <div>
-                <p className="text-sm font-bold">Order via chat</p>
-                <p className="text-[11px] text-white/70">Chat directly with vendors</p>
-              </div>
-              <ArrowRight size={18} />
-            </Link>
           </aside>
         </div>
       </main>

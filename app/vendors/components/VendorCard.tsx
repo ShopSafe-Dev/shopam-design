@@ -63,40 +63,20 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
         {/* Cover + heart */}
         <div className="relative">
           <Link href={href} className="block">
-            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-900/5">
-              {vendor.cover ? (
+            {/* Just the shop's logo, filling the tile. No banner, no backdrop. */}
+            <div className="relative aspect-square w-full overflow-hidden rounded-2xl ring-1 ring-slate-900/5">
+              {vendor.avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={vendor.avatar || vendor.cover}
+                  src={vendor.avatar}
                   alt={name}
                   loading="lazy"
                   className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                 />
               ) : (
-                <div className="relative flex h-full w-full items-center justify-center bg-gradient-to-br from-red-50 via-orange-50 to-amber-50">
-                  <div
-                    className="absolute inset-0 opacity-60"
-                    style={{
-                      backgroundImage:
-                        'radial-gradient(circle at 1px 1px, rgba(250,55,40,0.12) 1px, transparent 0)',
-                      backgroundSize: '16px 16px',
-                    }}
-                  />
-                  {vendor.avatar ? (
-                    // No banner yet: show the shop's logo instead of its first letter.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={vendor.avatar}
-                      alt={name}
-                      loading="lazy"
-                      className="relative h-1/2 w-1/2 rounded-2xl object-cover shadow-sm ring-1 ring-white/90 transition-transform duration-500 ease-out group-hover:scale-[1.05]"
-                    />
-                  ) : (
-                    <span className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/80 text-sm font-black text-[#FA3728] shadow-sm ring-1 ring-white/90">
-                      {name[0]}
-                    </span>
-                  )}
-                </div>
+                <span className="flex h-full w-full items-center justify-center bg-slate-100 text-3xl font-black text-slate-400">
+                  {name[0]}
+                </span>
               )}
             </div>
           </Link>
