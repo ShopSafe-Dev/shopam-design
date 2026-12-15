@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, BarChart3, Inbox, Loader2 } from 'lucide-react';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
-import { authService, ordersService, productsService } from '@/lib/api';
+import { apiClient, authService, ordersService, productsService } from '@/lib/api';
+import ShopStats from '@/app/components/vendors/ShopStats';
 import type { Order, ProductService } from '@/lib/api';
 import { money } from '@/lib/order-steps';
 import { useEarnings } from '@/lib/vendor/useEarnings';
@@ -59,6 +60,20 @@ export default function VendorHomePage() {
   const { earnings, loading: earningsLoading } = useEarnings(1);
   const { vendor } = useVendorProfile();
   const mine = useMyPosts(10);
+  // The shop's public numbers (followers, orders fulfilled, rating), live.
+  const [shop, setShop] = useState<{ followers: number; orders_fulfilled: number; average_rating: number | null; review_count: number } | null>(null);
+  const loadShop = useCallback(async () => {
+    try {
+      const { data } = await apiClient.get('/api/accounts/me/stats');
+      if (data?.shop) setShop(data.shop);
+    } catch {
+      /* keep the last numbers */
+    }
+  }, []);
+  useEffect(() => {
+    void loadShop();
+  }, [loadShop]);
+  useLiveRefresh(loadShop, { topics: ['social', 'order'], interval: 120_000 });
 
   const load = useCallback(async () => {
     await Promise.all([
@@ -96,6 +111,17 @@ export default function VendorHomePage() {
         <h2 className="text-2xl font-black tracking-tight text-ink">Welcome back, {firstName}</h2>
         <p className="mt-0.5 text-sm text-slate-600">{summary}</p>
       </div>
+
+      {shop && (
+        <div className="max-w-md">
+          <ShopStats
+            followers={shop.followers}
+            ordersFulfilled={shop.orders_fulfilled}
+            rating={shop.average_rating}
+            reviews={shop.review_count}
+          />
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         {/* Your posts */}

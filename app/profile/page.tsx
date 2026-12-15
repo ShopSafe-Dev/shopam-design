@@ -11,8 +11,7 @@ import {
   Receipt,
   Settings,
   Store,
-  Scale,
-} from 'lucide-react';
+  Scale, Bookmark } from 'lucide-react';
 import { apiClient, authService } from '@/lib/api';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import type { UserProfile } from '@/lib/api';
@@ -164,6 +163,7 @@ export default function ProfilePage() {
           <h2 className="px-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">Account</h2>
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             <MenuRow icon={Settings} title="Settings" subtitle="Profile, password and notifications" href="/profile/settings" />
+            <MenuRow icon={Bookmark} title="Saved" subtitle="Products and posts you saved" href="/saved" />
             <MenuRow icon={Receipt} title="Payment history" subtitle="Receipts for your orders" href="/profile/payments" />
             <MenuRow icon={Bell} title="Notifications" subtitle="Order and message updates" href="/notifications" />
             <MenuRow icon={Scale} title="My disputes" subtitle="Problems you reported on orders" href="/disputes" />

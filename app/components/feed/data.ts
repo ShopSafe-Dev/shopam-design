@@ -26,6 +26,10 @@ export interface FeedPost {
   image: string;
   /** 'image', 'video' or 'none' (text-only post). */
   mediaType?: 'image' | 'video' | 'none';
+  /** Video: adaptive HLS stream (empty while processing), poster image and processing status. */
+  videoHls?: string;
+  videoPoster?: string;
+  videoStatus?: 'ready' | 'processing' | 'failed';
   /** Shop logo (or the vendor's profile picture), signed; empty -> show the initial. */
   vendorLogo?: string;
   caption: string;
@@ -59,7 +63,9 @@ export function toFeedPost(raw: any): FeedPost {
   const media = Array.isArray(raw?.media) ? raw.media : [];
   const first = media[0];
   const image = typeof first === 'string' ? first : first?.image_url || first?.url || '';
-  const isVideo = /\.(mp4|mov|webm|m4v)$/i.test(image.split('?')[0] || '');
+  const items = Array.isArray(raw?.media_items) ? raw.media_items : [];
+  const firstItem = items[0];
+  const isVideo = firstItem ? firstItem.kind === 'video' : /\.(mp4|mov|webm|m4v)$/i.test(image.split('?')[0] || '');
 
   return {
     id: String(raw?.id ?? ''),
@@ -70,14 +76,17 @@ export function toFeedPost(raw: any): FeedPost {
     timeAgo: raw?.created_at ? timeAgo(raw.created_at) : '',
     createdAt: raw?.created_at ?? undefined,
     image,
-    mediaType: image ? (isVideo ? 'video' : 'image') : 'none',
+    mediaType: image || firstItem ? (isVideo ? 'video' : 'image') : 'none',
+    videoHls: isVideo ? firstItem?.hls || '' : '',
+    videoPoster: isVideo ? firstItem?.poster || '' : '',
+    videoStatus: isVideo ? firstItem?.status || 'ready' : undefined,
     vendorLogo: typeof raw?.vendor_logo === 'string' ? raw.vendor_logo : '',
     caption: raw?.caption ?? '',
     likes: Number(raw?.likes_count) || 0,
     comments: Number(raw?.comments_count) || 0,
     tags: Array.isArray(raw?.tags) ? raw.tags : [],
     isLiked: Boolean(raw?.is_liked),
-    isSaved: false,
+    isSaved: Boolean(raw?.is_saved),
     shares: Number(raw?.shares_count) || 0,
     myLikeId: raw?.my_like_id ?? null,
     vendorProfileId: raw?.vendor_profile_id ?? null,

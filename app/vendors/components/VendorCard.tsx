@@ -12,6 +12,7 @@ import { formatDistance } from '@/lib/api/locations';
 
 export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; index?: number }) {
   const [following, setFollowing] = useState(vendor.isFollowing);
+  const [followId, setFollowId] = useState<string | null>(vendor.myFollowId);
   const [busy, setBusy] = useState(false);
   const href = `/vendors/${vendor.id}`;
 
@@ -33,10 +34,12 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
     setBusy(true);
     try {
       if (!following) {
-        await followsService.followVendor({ followed_vendor: vendor.id });
+        const f = await followsService.followVendor({ followed_vendor: vendor.id });
+        setFollowId(f?.id != null ? String(f.id) : null);
         setFollowing(true);
-      } else {
-        // Unfollow requires the follow record id, which this payload doesn't expose.
+      } else if (followId) {
+        await followsService.unfollowVendor(followId as unknown as number);
+        setFollowId(null);
         setFollowing(false);
       }
     } catch {
@@ -112,6 +115,7 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
             <p className="mt-1 truncate text-[11px] font-medium text-slate-600">{meta}</p>
           </Link>
 
+          {/* Card shows the rating only; followers and orders are on the shop page. */}
           {vendor.rating > 0 && (
             <span className="mt-auto inline-flex items-center gap-1 pt-2 text-[11px] font-semibold text-slate-600">
               <Star size={12} className="shrink-0 fill-gold text-gold" />
