@@ -180,6 +180,8 @@ export interface ProductService {
   distance_approx?: boolean | null;
   /** Best live sale from the shop (promos app). */
   sale?: ProductSale | null;
+  /** The signed-in viewer saved this product. */
+  is_saved?: boolean;
 }
 
 // Backward-compat alias
@@ -458,6 +460,10 @@ export interface CreatePostRequest {
   media?: File[];
   /** Your own products to tag on the post (at most 5). */
   product_ids?: string[];
+  /** S3 keys from POST /api/posts/video-upload (lib/feed/video.ts). */
+  video_keys?: string[];
+  /** Poster frames for those videos, same order. */
+  posters?: (Blob | null)[];
 }
 
 // Social - Like Types

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, ImagePlus, Loader2, ShoppingBag, X } from 'lucide-react';
+import { Check, ImagePlus, Loader2, ShoppingBag, Video, X } from 'lucide-react';
+import { VIDEO_MAX_SECONDS, VIDEO_TYPES, inspectVideo, uploadVideo } from '@/lib/feed/video';
 import { postsService, productsService } from '@/lib/api';
 import type { ProductService } from '@/lib/api';
 import { money } from '@/lib/order-steps';
@@ -9,6 +10,7 @@ import { toFeedPost, type FeedPost } from '@/app/components/feed/data';
 import { MAX_HASHTAGS, hashtagsIn } from '@/lib/feed/api';
 
 const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 150 * 1024 * 1024;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_PRODUCTS = 5;
 
@@ -20,6 +22,9 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
+  const [video, setVideo] = useState<{ file: File; poster: Blob | null } | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [mine, setMine] = useState<ProductService[] | null>(null);
   const [mineError, setMineError] = useState('');
@@ -50,14 +55,37 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
     if (!f) return;
     if (!TYPES.includes(f.type)) return setError('Use a JPEG, PNG or WebP image.');
     if (f.size > MAX_BYTES) return setError('That image is over 10 MB.');
+    setVideo(null);
     setFile(f);
     setPreview(URL.createObjectURL(f));
   };
 
+  const pickVideo = async (f?: File) => {
+    setError('');
+    if (!f) return;
+    if (!VIDEO_TYPES.includes(f.type)) return setError('Use an MP4, MOV or WebM video.');
+    if (f.size > MAX_VIDEO_BYTES) return setError('That video is over 150 MB.');
+    try {
+      const info = await inspectVideo(f);
+      if (info.seconds > VIDEO_MAX_SECONDS + 0.5) {
+        if (videoRef.current) videoRef.current.value = '';
+        return setError(`Videos can be at most ${VIDEO_MAX_SECONDS / 60} minutes. Trim it and try again.`);
+      }
+      setFile(null);
+      setVideo({ file: f, poster: info.poster });
+      setPreview(URL.createObjectURL(f));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const clearImage = () => {
     setFile(null);
+    setVideo(null);
     setPreview(null);
+    setProgress(null);
     if (fileRef.current) fileRef.current.value = '';
+    if (videoRef.current) videoRef.current.value = '';
   };
 
   const submit = async () => {
@@ -65,18 +93,31 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
     setBusy(true);
     setError('');
     try {
-      const saved = await postsService.createPost({ caption: caption.trim(), media: file ? [file] : undefined, product_ids: picked.map((p) => p.id) });
+      let video_keys: string[] | undefined;
+      if (video) {
+        setProgress(0);
+        video_keys = [await uploadVideo(video.file, setProgress)];
+      }
+      const saved = await postsService.createPost({
+        caption: caption.trim(),
+        media: file ? [file] : undefined,
+        product_ids: picked.map((p) => p.id),
+        video_keys,
+        posters: video ? [video.poster] : undefined,
+      });
       const mapped = toFeedPost(saved);
-      onCreated({ ...mapped, vendorName: mapped.vendorName || authorName || 'Your shop', image: mapped.image || preview || '', timeAgo: 'Just now' });
+      onCreated({ ...mapped, vendorName: mapped.vendorName || authorName || 'Your shop', image: mapped.image || (video ? '' : preview) || '', timeAgo: 'Just now' });
       setCaption('');
       clearImage();
       setPicked([]);
       setPickerOpen(false);
     } catch (e) {
       const err = e as { response?: { data?: { error?: string; detail?: string } } };
-      setError(err.response?.data?.error ?? err.response?.data?.detail ?? 'Could not publish the post. Try again.');
+      const media = (err.response?.data as { media?: string[] } | undefined)?.media?.[0];
+      setError(err.response?.data?.error ?? media ?? err.response?.data?.detail ?? (e as Error)?.message ?? 'Could not publish the post. Try again.');
     } finally {
       setBusy(false);
+      setProgress(null);
     }
   };
 
@@ -102,8 +143,17 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
           />
           {preview && (
             <div className="relative mt-3 w-full max-w-sm overflow-hidden rounded-2xl">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="Selected" className="aspect-square w-full object-cover" />
+              {video ? (
+                <video src={preview} muted playsInline controls className="aspect-square w-full bg-black object-contain" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="Selected" className="aspect-square w-full object-cover" />
+              )}
+              {progress !== null && (
+                <div className="absolute inset-x-0 bottom-0 h-1.5 bg-black/30">
+                  <div className="h-full bg-white transition-all" style={{ width: `${progress}%` }} />
+                </div>
+              )}
               <button type="button" onClick={clearImage} aria-label="Remove image" className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white">
                 <X size={15} />
               </button>
@@ -160,11 +210,15 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
               <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink">
                 <ImagePlus size={15} /> {file ? 'Change photo' : 'Add photo'}
               </button>
+              <button type="button" onClick={() => videoRef.current?.click()} className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink">
+                <Video size={15} /> {video ? 'Change video' : 'Add video'}
+              </button>
               <button type="button" onClick={openPicker} aria-expanded={pickerOpen} className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink">
                 <ShoppingBag size={15} /> {picked.length > 0 ? `Products (${picked.length})` : 'Tag products'}
               </button>
             </div>
             <input ref={fileRef} type="file" accept={TYPES.join(',')} className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+            <input ref={videoRef} type="file" accept={VIDEO_TYPES.join(',')} className="hidden" onChange={(e) => pickVideo(e.target.files?.[0])} />
             <button
               type="button"
               onClick={submit}

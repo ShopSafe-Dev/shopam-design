@@ -21,8 +21,12 @@ export interface Vendor {
   reviews: number;
   products: number;
   followers: number;
+  /** Delivered or completed orders. */
+  ordersFulfilled: number;
   verified: boolean;
   isFollowing: boolean;
+  /** The signed-in user's follow id for this shop (needed to unfollow). */
+  myFollowId: string | null;
   /** Shop's state, LGA (`city`) and area (a ward), when the vendor set them. */
   state: string;
   city: string;
@@ -69,8 +73,10 @@ export function normalizeVendor(raw: any): Vendor {
     reviews: asNumber(raw?.review_count ?? raw?.reviews_count ?? raw?.total_reviews ?? raw?.reviews),
     products: asNumber(raw?.product_count ?? raw?.products_count ?? raw?.total_products ?? raw?.products),
     followers: asNumber(raw?.followers_count ?? raw?.follower_count ?? raw?.followers),
+    ordersFulfilled: asNumber(raw?.orders_fulfilled),
     verified: Boolean(raw?.is_verified ?? raw?.verified ?? raw?.cac_verified ?? raw?.is_cac_verified),
     isFollowing: Boolean(raw?.is_following ?? raw?.following ?? raw?.is_followed),
+    myFollowId: raw?.my_follow_id ? String(raw.my_follow_id) : null,
     state: asString(raw?.state),
     city: asString(raw?.city),
     area: asString(raw?.area),

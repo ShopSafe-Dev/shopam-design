@@ -2,7 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { useUser } from '@/lib/auth/useUser';
+import { quickOrder, quickOrderError } from '@/lib/orders/quickOrder';
+import { savedApi } from '@/lib/api/saved';
+import ReportModal from '@/app/components/trust/ReportModal';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -18,6 +22,8 @@ import {
   Plus,
   ArrowLeft,
   Loader2,
+  Zap,
+  Flag,
   Star,
   User,
 } from 'lucide-react';
@@ -128,12 +134,16 @@ export default function ProductDetailPage() {
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const [quickOrdering, setQuickOrdering] = useState(false);
+  const router = useRouter();
+  const { user } = useUser();
   const [variantId, setVariantId] = useState<string | null>(null);
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [cartError, setCartError] = useState('');
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [openSections, setOpenSections] = useState({ description: true, reviews: true });
 
@@ -156,6 +166,7 @@ export default function ProductDetailPage() {
       .then((data) => {
         if (!active) return;
         setProduct(data);
+        setIsSaved(Boolean(data.is_saved));
         return productsService
           .getProducts({ vendor: data.owner, page_size: 5 })
           .then((res) => {
@@ -218,6 +229,51 @@ export default function ProductDetailPage() {
       setCartError(data?.error ?? 'Could not add to cart. Try again.');
     } finally {
       setIsAddingToCart(false);
+    }
+  };
+
+  // Save (wishlist): optimistic, rolled back if the server refuses. Signed-out shoppers are sent to sign in.
+  const toggleSave = async () => {
+    if (!product) return;
+    if (!user) {
+      router.push(`/auth/signin?next=${encodeURIComponent(`/products/${product.id}`)}`);
+      return;
+    }
+    const next = !isSaved;
+    setIsSaved(next);
+    try {
+      if (next) await savedApi.save('product', product.id);
+      else await savedApi.unsave('product', product.id);
+    } catch {
+      setIsSaved(!next);
+    }
+  };
+
+  // Quick order: the chosen option, add-ons and quantity, ordered straight away (opens the order page).
+  const handleQuickOrder = async () => {
+    if (!product) return;
+    if (!user) {
+      router.push(`/auth/signin?next=${encodeURIComponent(`/products/${product.id}`)}`);
+      return;
+    }
+    const variants = product.variants ?? [];
+    const variant = variants.find((v) => v.id === variantId) ?? null;
+    if (variants.length && !variant) {
+      setCartError('Choose an option first.');
+      return;
+    }
+    if (variant && !variant.in_stock) {
+      setCartError('That option is out of stock.');
+      return;
+    }
+    setCartError('');
+    setQuickOrdering(true);
+    try {
+      const orderId = await quickOrder({ productId: product.id, quantity, variantId: variant?.id ?? null, addonIds });
+      router.push(`/chats/${orderId}`);
+    } catch (err) {
+      setCartError(quickOrderError(err));
+      setQuickOrdering(false);
     }
   };
 
@@ -318,8 +374,9 @@ export default function ProductDetailPage() {
           </Link>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setIsSaved(!isSaved)}
-              aria-label="Save"
+              onClick={() => void toggleSave()}
+              aria-label={isSaved ? 'Unsave' : 'Save'}
+              aria-pressed={isSaved}
               className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white transition-colors hover:border-slate-300"
             >
               <Heart
@@ -592,6 +649,15 @@ export default function ProductDetailPage() {
               </button>
             </div>
 
+            <button
+              onClick={handleQuickOrder}
+              disabled={quickOrdering || isAddingToCart}
+              className="mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full border-2 border-ink bg-white text-sm font-bold text-ink transition-colors hover:border-[#FA3728] hover:text-[#FA3728] disabled:cursor-not-allowed disabled:opacity-60 sm:text-base"
+            >
+              {quickOrdering ? <Loader2 size={18} className="animate-spin" /> : <Zap size={18} />}
+              {quickOrdering ? 'Placing order…' : 'Quick order'}
+            </button>
+
             {cartError && <p role="alert" className="mt-3 text-sm font-medium text-red-600">{cartError}</p>}
 
             {/* Trust line */}
@@ -604,7 +670,11 @@ export default function ProductDetailPage() {
                 <Truck size={14} className="text-ink" />
                 Fast delivery
               </span>
+              <button type="button" onClick={() => setReporting(true)} className="ml-auto flex items-center gap-1 text-slate-400 hover:text-red-600">
+                <Flag size={13} /> Report
+              </button>
             </div>
+            {reporting && <ReportModal targetType="product" targetId={product.id} onClose={() => setReporting(false)} />}
 
             {/* Accordions — Description + Reviews only */}
             <div className="mt-8">

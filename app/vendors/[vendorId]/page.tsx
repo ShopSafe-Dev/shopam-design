@@ -12,6 +12,7 @@ import {
   Search,
   Shield,
   ArrowLeft,
+  Flag,
 } from 'lucide-react';
 import {
   vendorsService,
@@ -23,6 +24,9 @@ import {
 } from '@/lib/api';
 import type { ProductService, Vendor } from '@/lib/api';
 import { compactNumber } from '@/lib/format';
+import ShopStats from '@/app/components/vendors/ShopStats';
+import ReportModal from '@/app/components/trust/ReportModal';
+import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import { DEV_AUTH_BYPASS } from '@/lib/devAuth';
 import AppHeader from '../../components/AppHeader';
 import ProductCard from '../../explore/components/ProductCard';
@@ -61,7 +65,9 @@ export default function VendorShopPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [following, setFollowing] = useState(false);
+  const [followId, setFollowId] = useState<string | null>(null);
   const [followBusy, setFollowBusy] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
@@ -75,6 +81,7 @@ export default function VendorShopPage() {
         if (!active) return;
         setVendor(data);
         setFollowing(data.isFollowing);
+        setFollowId(data.myFollowId);
       })
       .catch(() => {
         if (active) setNotFound(true);
@@ -108,6 +115,16 @@ export default function VendorShopPage() {
     };
   }, [vendorId]);
 
+  // Followers, orders fulfilled and rating stay current while the page is open (own follow/unfollow at once,
+  // everyone else's within a minute).
+  useLiveRefresh(
+    async () => {
+      const d = await vendorsService.getVendor(vendorId);
+      setVendor((v) => (v ? { ...v, followers: d.followers, ordersFulfilled: d.ordersFulfilled, rating: d.rating, reviews: d.reviews } : v));
+    },
+    { enabled: !!vendorId && !loading, interval: 60_000, topics: ['following'] },
+  )
+
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 2500);
@@ -137,10 +154,15 @@ export default function VendorShopPage() {
     setFollowBusy(true);
     try {
       if (!following) {
-        await followsService.followVendor({ followed_vendor: vendorId });
+        const f = await followsService.followVendor({ followed_vendor: vendorId });
+        setFollowId(f?.id != null ? String(f.id) : null);
         setFollowing(true);
-      } else {
+        setVendor((v) => (v ? { ...v, followers: v.followers + 1 } : v));
+      } else if (followId) {
+        await followsService.unfollowVendor(followId as unknown as number);
+        setFollowId(null);
         setFollowing(false);
+        setVendor((v) => (v ? { ...v, followers: Math.max(0, v.followers - 1) } : v));
       }
     } catch {
       /* follow is non-critical */
@@ -297,11 +319,14 @@ export default function VendorShopPage() {
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600">{vendor.bio}</p>
           )}
 
-          {vendor.followers > 0 && (
-            <p className="mt-2 text-xs font-medium text-slate-400">
-              {compactNumber(vendor.followers)} followers
-            </p>
-          )}
+          <div className="mt-4">
+            <ShopStats
+              followers={vendor.followers}
+              ordersFulfilled={vendor.ordersFulfilled}
+              rating={vendor.rating > 0 ? vendor.rating : null}
+              reviews={vendor.reviews}
+            />
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -323,6 +348,16 @@ export default function VendorShopPage() {
               <MessageCircle size={16} />
               Message
             </Link>
+            <button
+              type="button"
+              onClick={() => (authService.isAuthenticated() ? setReporting(true) : (window.location.href = `/auth/signin?redirect=${encodeURIComponent(`/vendors/${vendorId}`)}`))}
+              aria-label="Report this shop"
+              title="Report this shop"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 transition-colors hover:border-red-300 hover:text-red-600"
+            >
+              <Flag size={16} />
+            </button>
+            {reporting && <ReportModal targetType="shop" targetId={vendor.id} onClose={() => setReporting(false)} />}
           </div>
 
           {vendor.verified && (

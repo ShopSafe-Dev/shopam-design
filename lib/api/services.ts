@@ -331,6 +331,9 @@ export const postsService = {
       });
     }
     (data.product_ids ?? []).forEach((id) => formData.append('product_ids', id));
+    // Videos were uploaded straight to S3 (lib/feed/video.ts); send their keys and poster frames.
+    (data.video_keys ?? []).forEach((key) => formData.append('video_keys', key));
+    (data.posters ?? []).forEach((p, i) => p && formData.append(`poster_${i}`, p, `poster_${i}.jpg`));
 
     const response = await apiClient.post<Post>(
       API_ENDPOINTS.POSTS.CREATE,

@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Heart, MessageCircle, Share2, Bookmark, Check, UserPlus, MoreHorizontal, EyeOff, Store } from 'lucide-react';
+import { Heart, MessageCircle, Share2, Bookmark, Check, UserPlus, MoreHorizontal, EyeOff, Store, Zap, Flag } from 'lucide-react';
+import ReportModal from '@/app/components/trust/ReportModal';
+import HlsVideo from './HlsVideo';
+import { savedApi } from '@/lib/api/saved';
+import QuickOrderModal from '@/app/components/orders/QuickOrderModal';
 import { compactNumber } from '@/lib/format';
 import { feedApi, isAuthError, personalFeedApi } from '@/lib/feed/api';
 import { useUser } from '@/lib/auth/useUser';
@@ -119,6 +123,22 @@ export default function PostCard({
 
   // The shop page is keyed by VendorProfile id (the name only worked with the old demo data).
   const vendorHref = post.vendorProfileId ? `/vendors/${encodeURIComponent(post.vendorProfileId)}` : '/vendors';
+
+  const [quickProduct, setQuickProduct] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  // Save (bookmark): optimistic, rolled back if the server refuses.
+  const toggleSave = async () => {
+    if (demo) return;
+    if (!user) return needSignIn();
+    const next = !saved;
+    setSaved(next);
+    try {
+      if (next) await savedApi.save('post', post.id);
+      else await savedApi.unsave('post', post.id);
+    } catch {
+      setSaved(!next);
+    }
+  };
 
   // Count a view when at least half the post stays on screen for a second (not for the author).
   const cardRef = useRef<HTMLElement>(null);
@@ -241,6 +261,16 @@ export default function PostCard({
                     <Store size={15} className="text-slate-500" /> Hide posts from this shop
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setReporting(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
+                >
+                  <Flag size={15} /> Report post
+                </button>
               </div>
             )}
           </div>
@@ -268,12 +298,12 @@ export default function PostCard({
         </div>
       ) : post.mediaType === 'video' ? (
         <div className="px-3.5">
-          <video
-            src={post.image}
-            controls
-            playsInline
-            preload="metadata"
-            className="aspect-square w-full rounded-2xl bg-black object-contain"
+          <HlsVideo
+            hls={post.videoHls}
+            url={post.image}
+            poster={post.videoPoster}
+            status={post.videoStatus}
+            className="aspect-square w-full rounded-2xl object-contain"
           />
         </div>
       ) : (
@@ -314,7 +344,7 @@ export default function PostCard({
               {copied && <span className="text-[11px] font-semibold text-emerald-600">Link copied</span>}
             </button>
           </div>
-          <button onClick={() => setSaved((v) => !v)} aria-label="Save">
+          <button onClick={() => void toggleSave()} aria-label={saved ? 'Unsave' : 'Save'} aria-pressed={saved}>
             <Bookmark
               size={20}
               className={`transition-colors ${
@@ -375,16 +405,44 @@ export default function PostCard({
 
         <PostProducts products={post.products ?? []} canAdd={!!user && !isOwn} />
 
-        <div className="mt-3 border-t border-slate-100 pt-3">
-          <Link
-            href={post.vendorUserId ? `/chats/with/${post.vendorUserId}?name=${encodeURIComponent(post.vendorName)}` : vendorHref}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-50 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-[#FA3728] hover:text-white"
-          >
-            <MessageCircle size={16} />
-            {post.vendorUserId ? 'Order via Chat' : 'View vendor'}
-          </Link>
-        </div>
+        {/* Ordering is not done in chat any more. One tagged product: Quick order here. Several: each row above
+            has its own Quick order. None: open the shop. */}
+        {(post.products?.length ?? 0) !== 1 ? (
+          (post.products?.length ?? 0) === 0 && (
+            <div className="mt-3 border-t border-slate-100 pt-3">
+              <Link
+                href={vendorHref}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-50 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-[#FA3728] hover:text-white"
+              >
+                <Store size={16} /> Visit shop
+              </Link>
+            </div>
+          )
+        ) : (
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            {(() => {
+              const p = post.products![0];
+              const cls = 'flex w-full items-center justify-center gap-2 rounded-full bg-ink py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#FA3728] disabled:opacity-60';
+              if (!p.inStock) {
+                return <span className="flex w-full items-center justify-center rounded-full bg-slate-100 py-2.5 text-sm font-semibold text-slate-500">Sold out</span>;
+              }
+              if (!user) {
+                return <Link href={`/auth/signin?next=${encodeURIComponent(`/products/${p.id}`)}`} className={cls}><Zap size={16} /> Sign in to quick order</Link>;
+              }
+              if (isOwn) {
+                return <Link href={`/products/${p.id}`} className={cls}>View product</Link>;
+              }
+              return (
+                <button type="button" onClick={() => setQuickProduct(p.id)} className={cls}>
+                  <Zap size={16} /> Quick order
+                </button>
+              );
+            })()}
+          </div>
+        )}
       </div>
+    {quickProduct && <QuickOrderModal productId={quickProduct} onClose={() => setQuickProduct(null)} />}
+    {reporting && <ReportModal targetType="post" targetId={post.id} onClose={() => setReporting(false)} />}
     {!demo && (
         <CommentsSheet postId={post.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} onCountChange={(d) => setComments((n) => Math.max(0, n + d))} />
       )}
