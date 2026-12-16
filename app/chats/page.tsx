@@ -22,8 +22,8 @@ function statusLabel(order: Order): string {
     case 'shipping_set': return 'Vendor is setting shipping fee…';
     case 'awaiting_payment': return 'Ready to pay';
     case 'paid': return 'Payment in escrow — vendor packing';
-    case 'shipped': return 'On the way to you!';
-    case 'delivered': return 'Delivered — confirm receipt';
+    case 'shipped': return 'On the way — give your code at handover';
+    case 'delivered': return 'Delivered';
     case 'disputed': return 'Under dispute';
     case 'completed': return 'Order complete';
     case 'cancelled': return 'Cancelled';

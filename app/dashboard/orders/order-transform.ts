@@ -4,6 +4,8 @@ import type { Order as APIOrder, OrderStatus as APIOrderStatus } from '@/lib/api
 export type UIOrderStatus = 'All' | 'Pending' | 'Confirmed' | 'Completed' | 'Declined';
 
 export interface UIOrderItem {
+  /** Order line id (needed to propose a new quantity). */
+  id?: string;
   name: string;
   price: string;
   unitPrice: number;
@@ -103,11 +105,15 @@ export function transformOrder(order: APIOrder): UIOrder {
     hour: '2-digit', minute: '2-digit',
   });
 
+  // The price frozen on the order (VAT and add-ons included), not the product's price today.
+  const unitOf = (item: (typeof order.items)[number]) =>
+    parseFloat(item.unit_price ?? '') || parseFloat(item.product_details.price) || 0;
   const items: UIOrderItem[] = order.items.map((item) => ({
+    id: item.id,
     name: item.product_details.title,
-    unitPrice: parseFloat(item.product_details.price) || 0,
-    price: `₦${(parseFloat(item.product_details.price) || 0).toLocaleString('en-NG')}`,
-    quantity: item.quantity,
+    unitPrice: unitOf(item),
+    price: `₦${unitOf(item).toLocaleString('en-NG')}`,
+    quantity: item.vendor_proposed_quantity ?? item.quantity,
     image: item.product_details.images?.[0]?.image_url,
   }));
 

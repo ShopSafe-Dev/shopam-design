@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Check, ImagePlus, Loader2, X } from 'lucide-react';
-import { DISPUTE_CATEGORIES, type DisputeCategory } from '@/lib/api/disputes';
+import { DISPUTE_CATEGORIES, NOT_RECEIVED_CATEGORY, type DisputeCategory } from '@/lib/api/disputes';
 
 const MAX_FILES = 5;
 const TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
@@ -17,12 +17,16 @@ export default function DisputeModal({
   open,
   onClose,
   onSubmit,
+  notReceived = false,
 }: {
   open: boolean;
   onClose: () => void;
   onSubmit: (category: DisputeCategory, details: string, files: File[]) => Promise<void>;
+  /** Shipped but never handed over: the only problem that can be reported is "not received". */
+  notReceived?: boolean;
 }) {
-  const [category, setCategory] = useState<DisputeCategory | ''>('');
+  const options = notReceived ? [NOT_RECEIVED_CATEGORY] : DISPUTE_CATEGORIES;
+  const [category, setCategory] = useState<DisputeCategory | ''>(notReceived ? 'not_received' : '');
   const [details, setDetails] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
@@ -83,7 +87,7 @@ export default function DisputeModal({
 
         <p className="mb-1.5 text-xs font-semibold text-slate-600">What went wrong?</p>
         <div className="space-y-1.5">
-          {DISPUTE_CATEGORIES.map((option) => {
+          {options.map((option) => {
             const active = category === option.id;
             return (
               <button

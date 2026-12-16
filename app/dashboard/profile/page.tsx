@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Camera, ImagePlus, Loader2, MapPin, Package } from 'lucide-react';
+import { Camera, ImagePlus, Loader2, MapPin, Package, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { authService, productsService } from '@/lib/api';
+import apiClient from '@/lib/api/config';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import BusinessCover from '@/app/components/BusinessCover';
 import type { ProductService } from '@/lib/api';
@@ -22,6 +23,29 @@ export default function VendorProfilePage() {
     cacVerified: !!vendor?.cacVerified,
   };
   const bannerInput = useRef<HTMLInputElement>(null);
+
+  // Shop name (what buyers see). The registered business name is fixed and only used for verification.
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [nameBusy, setNameBusy] = useState(false);
+  const [nameError, setNameError] = useState('');
+  const saveName = async () => {
+    const value = nameDraft.trim();
+    if (value.length < 2) return setNameError('Shop name must be at least 2 characters.');
+    setNameBusy(true);
+    setNameError('');
+    try {
+      await apiClient.patch('/api/accounts/profile/vendor-update', { shop_name: value });
+      setEditingName(false);
+      reload();
+    } catch (e) {
+      const data = (e as { response?: { data?: { shop_name?: string[] | string; error?: string } } }).response?.data;
+      const msg = Array.isArray(data?.shop_name) ? data?.shop_name[0] : data?.shop_name || data?.error;
+      setNameError(msg || 'Could not save the shop name.');
+    } finally {
+      setNameBusy(false);
+    }
+  };
   const [bannerBusy, setBannerBusy] = useState(false);
   const [bannerError, setBannerError] = useState('');
 
@@ -176,11 +200,39 @@ export default function VendorProfilePage() {
             <div className="mt-3 flex items-center gap-2">
               {profileLoading ? (
                 <div className="h-7 w-44 animate-pulse rounded bg-slate-100" />
+              ) : editingName ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    autoFocus
+                    value={nameDraft}
+                    maxLength={80}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') void saveName(); if (e.key === 'Escape') setEditingName(false); }}
+                    aria-label="Shop name"
+                    className="w-64 rounded-xl border border-slate-300 px-3 py-1.5 text-base font-bold text-ink outline-none focus:border-ink"
+                  />
+                  <button type="button" onClick={() => void saveName()} disabled={nameBusy}
+                    className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-60">
+                    {nameBusy ? 'Saving…' : 'Save'}
+                  </button>
+                  <button type="button" onClick={() => { setEditingName(false); setNameError(''); }}
+                    className="text-xs font-semibold text-slate-600">Cancel</button>
+                </div>
               ) : (
-                <h2 className="font-bricolage text-2xl font-black tracking-tight text-ink">{profile.name || 'Unnamed business'}</h2>
+                <>
+                  <h2 className="font-bricolage text-2xl font-black tracking-tight text-ink">{profile.name || 'Unnamed shop'}</h2>
+                  <button type="button" aria-label="Edit shop name" onClick={() => { setNameDraft(profile.name); setEditingName(true); }}
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-ink">
+                    <Pencil size={14} />
+                  </button>
+                </>
               )}
               {profile.cacVerified && <span title="CAC verified" className="flex h-5 w-5 items-center justify-center rounded-full bg-trust text-[10px] font-bold text-white">✓</span>}
             </div>
+            {nameError && <p role="alert" className="mt-1 text-xs font-medium text-red-600">{nameError}</p>}
+            {vendor?.businessName && vendor.businessName !== profile.name && (
+              <p className="mt-0.5 text-xs text-slate-500">Registered as {vendor.businessName} (for verification only, buyers don&apos;t see it)</p>
+            )}
             {(profile.category || profile.location) && (
               <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
                 <MapPin size={14} /> {[profile.category, profile.location].filter(Boolean).join(' • ')}

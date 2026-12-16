@@ -218,7 +218,7 @@ export default function CustomerSettingsPage() {
               icon={ShieldCheck}
               title="Account & data"
               subtitle="We never share your personal data"
-              onClick={() => {}}
+              onClick={() => { window.location.href = '/privacy'; }}
             />
             <SettingRow
               icon={Trash2}

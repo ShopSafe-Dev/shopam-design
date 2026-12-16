@@ -33,6 +33,7 @@ export default function VendorSignUpPage() {
 
   const [businessData, setBusinessData] = useState<BusinessData>({
     business_name: '',
+    shop_name: '',
     business_category: 'fashion',
     business_address: '',
     cac_registration: '',
@@ -71,6 +72,7 @@ export default function VendorSignUpPage() {
         phone,
         phone_country_code: '234',
         business_name: businessData.business_name,
+        shop_name: businessData.shop_name.trim() || undefined,
         business_category: businessData.business_category,
         business_address: businessData.business_address,
         cac_registration: businessData.cac_registration || undefined,

@@ -23,7 +23,10 @@ export interface FeedPost {
   timeAgo: string;
   /** ISO timestamp from the API. */
   createdAt?: string;
+  /** Photo URL; for a video, the original file (fallback when there is no stream). */
   image: string;
+  /** Picture to show in lists and grids: the photo, or the video's thumbnail ('' if none). */
+  thumbnail?: string;
   /** 'image', 'video' or 'none' (text-only post). */
   mediaType?: 'image' | 'video' | 'none';
   /** Video: adaptive HLS stream (empty while processing), poster image and processing status. */
@@ -56,6 +59,7 @@ export function toFeedPost(raw: any): FeedPost {
   const vendor = raw?.vendor ?? {};
   const name =
     raw?.vendor_name ||
+    vendor?.shop_name ||
     vendor?.business_name ||
     [vendor?.first_name, vendor?.last_name].filter(Boolean).join(' ') ||
     vendor?.username ||
@@ -75,7 +79,8 @@ export function toFeedPost(raw: any): FeedPost {
     followers: undefined,
     timeAgo: raw?.created_at ? timeAgo(raw.created_at) : '',
     createdAt: raw?.created_at ?? undefined,
-    image,
+    image: isVideo ? firstItem?.url || image : image,
+    thumbnail: isVideo ? firstItem?.poster || '' : image,
     mediaType: image || firstItem ? (isVideo ? 'video' : 'image') : 'none',
     videoHls: isVideo ? firstItem?.hls || '' : '',
     videoPoster: isVideo ? firstItem?.poster || '' : '',

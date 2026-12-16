@@ -26,6 +26,8 @@ export interface VendorRegister {
   phone_country_code?: string;  // default: '234' per spec
   phone: string;
   business_name: string;
+  /** Display name buyers see (defaults to business_name). */
+  shop_name?: string;
   business_category: BusinessCategory;
   cac_registration?: string;    // writeOnly — sent only on registration
   tin?: string;                 // writeOnly
@@ -76,6 +78,8 @@ export interface UserProfile {
 
 export interface VendorProfile {
   business_name: string;
+  /** Display name buyers see (defaults to business_name). */
+  shop_name?: string;
   business_category: BusinessCategory;
   business_address?: string;
   bio?: string;
@@ -389,6 +393,9 @@ export interface OrderItem {
   selected_addons: string[];
   addon_details: AddOn[];
   total_price: string;
+  /** One unit (VAT and add-ons included), frozen when the order was placed. Null on very old orders. */
+  unit_price?: string | null;
+  unit_tax?: string | null;
 }
 
 export interface CreateOrderRequest {

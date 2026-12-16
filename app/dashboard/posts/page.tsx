@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Heart, Loader2, MessageCircle, Share2 } from 'lucide-react';
+import { ArrowRight, Heart, Loader2, MessageCircle, Play, Share2 } from 'lucide-react';
 import { compactNumber } from '@/lib/format';
 import { useMyPosts } from '@/lib/vendor/useMyPosts';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
@@ -103,14 +103,21 @@ export default function PostsPage() {
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             {sorted.map((p) => (
               <div key={p.id} id={`post-${p.id}`} className={`flex items-center gap-3 border-b border-slate-50 px-3 py-3 last:border-0 sm:gap-4 sm:px-4 ${focus === p.id ? 'bg-amber-50' : ''}`}>
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-20 sm:w-20">
-                  {p.image && (
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-20 sm:w-20">
+                  {(p.thumbnail ?? p.image) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.image} alt="" className="h-full w-full object-cover" />
+                    <img src={p.thumbnail ?? p.image} alt="" className="h-full w-full object-cover" />
+                  )}
+                  {p.mediaType === 'video' && (
+                    <span className="absolute inset-0 flex items-center justify-center">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white">
+                        <Play size={13} className="ml-0.5" fill="currentColor" />
+                      </span>
+                    </span>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-[13px] font-semibold text-ink">{p.caption || 'Photo post'}</p>
+                  <p className="line-clamp-2 text-[13px] font-semibold text-ink">{p.caption || (p.mediaType === 'video' ? 'Video post' : 'Photo post')}</p>
                   <p className="mt-0.5 text-[11px] text-slate-600">{p.timeAgo}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-slate-700">
                     <span className="flex items-center gap-1"><Heart size={13} /> {compactNumber(p.likes)}</span>

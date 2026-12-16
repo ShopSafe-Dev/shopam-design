@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, Lock } from 'lucide-react';
 import apiClient, { API_ENDPOINTS } from '@/lib/api/config';
 import { DEV_AUTH_BYPASS } from '@/lib/devAuth';
 import { authService, notificationsService } from '@/lib/api';
@@ -15,7 +15,7 @@ import BottomNav from './components/BottomNav';
 import NotificationsPanel from './components/NotificationsPanel';
 import { useNotificationPush } from '@/lib/notifications/useLive';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
-import { getMode, homeFor } from '@/lib/auth/mode';
+import { getMode, homeFor, setMode } from '@/lib/auth/mode';
 import ModeSwitch from '@/app/components/ModeSwitch';
 import ShopSafeLogo from '@/app/components/ui/ShopSafeLogo';
 
@@ -135,12 +135,62 @@ export default function VendorDashboardLayout({ children }: { children: React.Re
               </p>
             </div>
           )}
+          {shop?.vendorLock && !pathname.startsWith('/dashboard/settings') ? (
+            <LockedShop message={shop.vendorLock.message} />
+          ) : (
+          <>
+          {shop?.vendorLock && (
+            <div role="alert" className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p className="font-bold">Selling is locked.</p>
+              <p className="mt-0.5">{shop.vendorLock.message}</p>
+            </div>
+          )}
+          {shop && !shop.suspended && !shop.shopLive && !shop.vendorLock && (
+            <div role="status" className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p className="font-bold">Your shop is not live yet.</p>
+              <p className="mt-0.5">
+                {shop.shopHiddenReason || 'Your shop is hidden from buyers until your CAC and TIN are approved.'} You can
+                set up your profile, add products and prepare posts; buyers will see them and can order once you are
+                verified.{' '}
+                <Link href="/dashboard/settings#verification" className="font-semibold underline">Verify your business</Link>
+              </p>
+            </div>
+          )}
           {children}
+          </>
+          )}
         </div>
       </main>
 
       {/* Mobile bottom nav */}
       <BottomNav />
+    </div>
+  );
+}
+
+
+/** Shown instead of every dashboard page (except Settings) while selling is locked. */
+function LockedShop({ message }: { message: string }) {
+  return (
+    <div className="mx-auto max-w-lg rounded-3xl border border-slate-200/80 bg-white p-6 text-center sm:p-8">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600"><Lock size={22} /></span>
+      <h2 className="mt-4 text-lg font-black text-ink">Your shop is locked</h2>
+      <p className="mt-2 text-sm text-slate-600">{message}</p>
+      <p className="mt-2 text-xs text-slate-500">
+        Your products, posts and orders come back as soon as your verification is approved.
+      </p>
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <Link href="/dashboard/settings#verification" className="rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-white hover:bg-[#FA3728]">
+          Go to verification
+        </Link>
+        <button
+          type="button"
+          onClick={() => { setMode('customer'); window.location.href = homeFor('customer'); }}
+          className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-ink hover:border-ink"
+        >
+          Shop as a customer
+        </button>
+      </div>
     </div>
   );
 }
