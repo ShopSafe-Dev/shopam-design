@@ -83,12 +83,25 @@ export default function BusinessStep({
         </div>
 
         <FloatingInput
-          id="business_name"
-          label="Business name"
-          value={businessData.business_name}
-          onChange={(v) => onChange({ ...businessData, business_name: v })}
-          autoComplete="organization"
+          id="shop_name"
+          label="Shop name (what buyers see)"
+          value={businessData.shop_name}
+          onChange={(v) => onChange({ ...businessData, shop_name: v })}
         />
+
+        <div>
+          <FloatingInput
+            id="business_name"
+            label="Registered business name"
+            value={businessData.business_name}
+            onChange={(v) => onChange({ ...businessData, business_name: v })}
+            autoComplete="organization"
+          />
+          <p className="mt-1 px-1 text-[11px] text-slate-500">
+            Exactly as on your CAC certificate. It is checked against your CAC, TIN and payout bank account, and is not
+            shown to buyers.
+          </p>
+        </div>
 
         <FloatingSelect
           id="business_category"

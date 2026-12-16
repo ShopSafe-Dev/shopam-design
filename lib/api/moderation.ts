@@ -14,6 +14,7 @@ export interface AccountRow {
   deleted_by_user: boolean;
   vendor_profile_id: string | null;
   business_name: string | null;
+  shop_name?: string | null;
   is_suspended: boolean;
   suspended_at: string | null;
   suspended_reason: string;

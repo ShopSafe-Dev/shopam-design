@@ -10,7 +10,10 @@ export interface PersonalData {
 }
 
 export interface BusinessData {
+  /** Registered name, exactly as on the CAC certificate (used for CAC, TIN and bank checks). */
   business_name: string;
+  /** Name buyers see. Optional: defaults to the business name. */
+  shop_name: string;
   business_category: BusinessCategory;
   business_address: string;
   cac_registration: string;

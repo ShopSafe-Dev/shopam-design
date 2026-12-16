@@ -482,7 +482,7 @@ export default function SettingsPage() {
           </section>
 
           {/* Verifiable details */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+          <section id="verification" className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             <SectionTitle icon={ShieldCheck} title="Business verification" note="Each item is reviewed separately. Once sent, it is locked." />
             <VerifyRow kind="cac" label="CAC registration number" initial={vendor.cac} verified={vendor.cacVerified} info={vendor.verification.cac} withDocument />
             <VerifyRow kind="tin" label="Tax ID (TIN)" initial={vendor.tin} verified={vendor.tinVerified} info={vendor.verification.tin} />

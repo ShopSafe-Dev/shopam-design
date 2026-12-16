@@ -127,6 +127,7 @@ export default function ProductDetailPage() {
   const id = params.id as string;
 
   const [product, setProduct] = useState<ProductService | null>(null);
+  const [shareNote, setShareNote] = useState('');
   const [relatedProducts, setRelatedProducts] = useState<ProductService[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -386,10 +387,24 @@ export default function ProductDetailPage() {
             </button>
             <button
               aria-label="Share"
+              onClick={async () => {
+                const url = window.location.href;
+                try {
+                  if (navigator.share) await navigator.share({ title: product?.title ?? 'ShopSafeNG', url });
+                  else {
+                    await navigator.clipboard.writeText(url);
+                    setShareNote('Link copied');
+                    setTimeout(() => setShareNote(''), 2000);
+                  }
+                } catch {
+                  /* closed the share sheet */
+                }
+              }}
               className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300"
             >
               <Share2 size={17} />
             </button>
+            {shareNote && <span role="status" className="self-center text-xs font-semibold text-slate-600">{shareNote}</span>}
           </div>
         </div>
 

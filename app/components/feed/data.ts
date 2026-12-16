@@ -59,6 +59,7 @@ export function toFeedPost(raw: any): FeedPost {
   const vendor = raw?.vendor ?? {};
   const name =
     raw?.vendor_name ||
+    vendor?.shop_name ||
     vendor?.business_name ||
     [vendor?.first_name, vendor?.last_name].filter(Boolean).join(' ') ||
     vendor?.username ||

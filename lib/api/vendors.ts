@@ -48,9 +48,9 @@ export function normalizeVendor(raw: any): Vendor {
   const user = raw?.user ?? raw?.owner ?? {};
   const id = String(raw?.id ?? raw?.vendor_id ?? raw?.user_id ?? raw?.username ?? '');
   const name =
+    asString(raw?.shop_name) ||
     asString(raw?.business_name) ||
     asString(raw?.store_name) ||
-    asString(raw?.shop_name) ||
     asString(raw?.name) ||
     [asString(user?.first_name), asString(user?.last_name)].filter(Boolean).join(' ') ||
     asString(raw?.username) ||

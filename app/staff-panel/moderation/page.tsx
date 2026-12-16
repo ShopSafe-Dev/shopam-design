@@ -129,8 +129,8 @@ function AccountCard({ initial }: { initial: AccountRow }) {
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-ink">{a.business_name || a.name || a.email}</p>
-          <p className="text-xs text-slate-600">{a.email} · {a.phone}{a.business_name && a.name ? ` · ${a.name}` : ''}</p>
+          <p className="truncate text-sm font-bold text-ink">{a.shop_name || a.business_name || a.name || a.email}</p>
+          <p className="text-xs text-slate-600">{a.email} · {a.phone}{a.business_name && a.business_name !== a.shop_name ? ` · registered: ${a.business_name}` : ''}{a.business_name && a.name ? ` · ${a.name}` : ''}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {a.is_staff && <Badge tone="blue">staff</Badge>}

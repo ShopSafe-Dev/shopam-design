@@ -26,6 +26,8 @@ export interface VendorRegister {
   phone_country_code?: string;  // default: '234' per spec
   phone: string;
   business_name: string;
+  /** Display name buyers see (defaults to business_name). */
+  shop_name?: string;
   business_category: BusinessCategory;
   cac_registration?: string;    // writeOnly — sent only on registration
   tin?: string;                 // writeOnly
@@ -76,6 +78,8 @@ export interface UserProfile {
 
 export interface VendorProfile {
   business_name: string;
+  /** Display name buyers see (defaults to business_name). */
+  shop_name?: string;
   business_category: BusinessCategory;
   business_address?: string;
   bio?: string;
