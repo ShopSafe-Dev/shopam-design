@@ -1,6 +1,6 @@
 import apiClient from './config';
 
-export type DisputeCategory = 'damaged' | 'not_as_described' | 'wrong_item' | 'missing_items' | 'fake' | 'other';
+export type DisputeCategory = 'damaged' | 'not_as_described' | 'wrong_item' | 'missing_items' | 'fake' | 'not_received' | 'other';
 export type DisputeRole = 'customer' | 'vendor' | 'staff';
 
 export const DISPUTE_CATEGORIES: { id: DisputeCategory; label: string }[] = [
@@ -11,6 +11,9 @@ export const DISPUTE_CATEGORIES: { id: DisputeCategory; label: string }[] = [
   { id: 'fake', label: 'Counterfeit or fake' },
   { id: 'other', label: 'Something else' },
 ];
+
+/** Only for an order that was shipped but never handed over (offered by the server after a few days). */
+export const NOT_RECEIVED_CATEGORY: { id: DisputeCategory; label: string } = { id: 'not_received', label: 'Item not received' };
 
 export interface DisputeTicket {
   id: string;

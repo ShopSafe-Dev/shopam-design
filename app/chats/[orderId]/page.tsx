@@ -78,6 +78,28 @@ export default function OrderChatPage() {
     }
   };
 
+  // Cancel before paying (any step) and turning down the vendor's changes. Two taps, so it is never by accident.
+  const [confirming, setConfirming] = useState<'' | 'cancel' | 'reject'>('');
+  const [acting, setActing] = useState(false);
+  const actions = order?.workflow?.actions ?? [];
+  const handleCancelOrReject = async (kind: 'cancel' | 'reject') => {
+    if (confirming !== kind) {
+      setConfirming(kind);
+      return;
+    }
+    setActing(true);
+    try {
+      if (kind === 'reject') await ordersService.customerApprove(orderId, { action: 'reject' });
+      else await ordersService.cancelOrder(orderId);
+      setConfirming('');
+      await refreshOrder();
+    } catch (e) {
+      await failWith(e, kind === 'reject' ? 'Could not turn down the changes.' : 'Could not cancel the order.');
+    } finally {
+      setActing(false);
+    }
+  };
+
   const handleRequestChanges = () => {
     router.push(`/chats/${orderId}/messages`);
   };
@@ -237,6 +259,39 @@ export default function OrderChatPage() {
 
       <div className="flex-shrink-0 border-t border-slate-200/70 bg-white pb-[max(env(safe-area-inset-bottom),12px)]">
         <div className="mx-auto max-w-2xl px-4 py-3 sm:px-6">
+          {actions.includes('report_not_received') && (
+            <button
+              type="button"
+              onClick={() => setDisputeOpen(true)}
+              className="mb-2 w-full rounded-full border border-amber-300 bg-amber-50 py-2.5 text-[13px] font-semibold text-amber-900"
+            >
+              Haven&apos;t received it? Report it
+            </button>
+          )}
+          {(actions.includes('reject') || actions.includes('cancel')) && (
+            <div className="mb-2 flex gap-2">
+              {actions.includes('reject') && (
+                <button
+                  type="button"
+                  disabled={acting}
+                  onClick={() => handleCancelOrReject('reject')}
+                  className="flex-1 rounded-full border border-slate-200 py-2.5 text-[13px] font-semibold text-ink transition-colors hover:border-ink disabled:opacity-50"
+                >
+                  {confirming === 'reject' ? 'Tap again: turn down and cancel' : 'Turn down changes'}
+                </button>
+              )}
+              {actions.includes('cancel') && (
+                <button
+                  type="button"
+                  disabled={acting}
+                  onClick={() => handleCancelOrReject('cancel')}
+                  className="flex-1 rounded-full border border-red-200 py-2.5 text-[13px] font-semibold text-red-600 transition-colors hover:border-red-400 disabled:opacity-50"
+                >
+                  {confirming === 'cancel' ? 'Tap again to cancel the order' : 'Cancel order'}
+                </button>
+              )}
+            </div>
+          )}
           <Link
             href={`/chats/${orderId}/messages`}
             className="flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white py-3 text-sm font-bold text-ink transition-colors hover:border-ink"
@@ -254,9 +309,11 @@ export default function OrderChatPage() {
           onSubmit={handleSubmitReview}
         />
         <DisputeModal
+          key={order?.status}
           open={disputeOpen}
           onClose={() => setDisputeOpen(false)}
           onSubmit={handleSubmitDispute}
+          notReceived={order?.status === 'shipped'}
         />
       </AnimatePresence>
     </div>

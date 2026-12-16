@@ -126,8 +126,8 @@ export const ordersService = {
   },
 
   /**
-   * Step 2b: Vendor proposes changes (items / quantity / price / delivery fee).
-   * NOTE: best-effort payload — wire to the real contract when available.
+   * Step 2b: Vendor offers lower quantities (0 = can't supply that line).
+   * Body: { action: 'modify', modifications: [{ item_id, proposed_quantity }], note? }
    */
   async modifyOrder(orderId: string, changes: Record<string, unknown>): Promise<void> {
     if (devMockEnabled() && isDevOrderId(orderId)) {
@@ -142,14 +142,12 @@ export const ordersService = {
     }
     await apiClient.post(API_ENDPOINTS.ORDERS.VENDOR_REVIEW(orderId), {
       action: 'modify',
-      ...changes,
+      modifications: (changes as { modifications?: unknown }).modifications ?? [],
+      note: (changes as { note?: string }).note ?? '',
     });
   },
 
-  /**
-   * Step 2c: Vendor rejects with a reason.
-   * NOTE: best-effort payload — wire to the real contract when available.
-   */
+  /** Step 2c: Vendor declines the order with a reason (restocks, tells the buyer). */
   async rejectOrder(orderId: string, reason: string): Promise<void> {
     if (devMockEnabled() && isDevOrderId(orderId)) {
       updateDevOrder(orderId, {
@@ -160,8 +158,18 @@ export const ordersService = {
     }
     await apiClient.post(API_ENDPOINTS.ORDERS.VENDOR_REVIEW(orderId), {
       action: 'decline',
-      rejection_reason: reason,
+      reason,
     });
+  },
+
+  /** Customer cancels an unpaid order (any step before payment). */
+  async cancelOrder(orderId: string, reason = ''): Promise<void> {
+    await apiClient.post(`/api/commerce/orders/${encodeURIComponent(orderId)}/cancel`, { reason });
+  },
+
+  /** Vendor cancels an unpaid order after accepting it (before payment). */
+  async vendorCancelOrder(orderId: string, reason = ''): Promise<void> {
+    await apiClient.patch(`/api/commerce/orders/${encodeURIComponent(orderId)}/vendor-cancel`, { reason });
   },
 
   /** Step 5: Vendor sets the shipping fee */

@@ -389,6 +389,9 @@ export interface OrderItem {
   selected_addons: string[];
   addon_details: AddOn[];
   total_price: string;
+  /** One unit (VAT and add-ons included), frozen when the order was placed. Null on very old orders. */
+  unit_price?: string | null;
+  unit_tax?: string | null;
 }
 
 export interface CreateOrderRequest {
