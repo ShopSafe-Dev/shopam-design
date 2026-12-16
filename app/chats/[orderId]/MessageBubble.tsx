@@ -329,7 +329,7 @@ export default function MessageBubble({
 
         {message.kind === 'shipped' && message.awaiting === 'delivery' && isVendor && (
           <p className="mt-2 rounded-xl bg-blue-50 px-3 py-2 text-center text-[11px] font-semibold text-blue-700">
-            Awaiting the buyer to confirm delivery
+            Ask the buyer for their code at handover and enter it to complete delivery
           </p>
         )}
 
