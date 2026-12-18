@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { BACKEND_API_URL } from '@/lib/api/env.server';
+import { BACKEND_API_URL, backendNotConfigured } from '@/lib/api/env.server';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -27,6 +27,7 @@ const DROP_RESPONSE_HEADERS = new Set([
 ]);
 
 async function proxy(request: NextRequest, segments: string[]): Promise<NextResponse> {
+  if (!BACKEND) return backendNotConfigured();
   const rawPath = segments.join('/');
   const path = '/staff/' + (rawPath.endsWith('/') ? rawPath : rawPath + '/');
   const search = request.nextUrl.search;

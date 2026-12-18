@@ -1,6 +1,5 @@
 import apiClient, { API_ENDPOINTS } from './config';
 import { authService } from './auth';
-import { DEV_AUTH_BYPASS } from '../devAuth';
 import type {
   Cart,
   CartItem,
@@ -11,6 +10,13 @@ import type {
   AddToCartRequest,
   UpdateCartItemRequest,
 } from './types';
+
+/** Window event fired whenever the cart changes (header badge, cart page). One name app-wide. */
+export const CART_UPDATED = 'shopsafe:cart-updated';
+
+export function notifyCartUpdated(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CART_UPDATED));
+}
 
 /**
  * Auth-aware cart.
@@ -48,7 +54,7 @@ const isAuthed = () => {
  * cookie, so we keep using the local cart even though `isAuthenticated()` is
  * forced true for the route guards.
  */
-const serverCartEnabled = () => isAuthed() && !DEV_AUTH_BYPASS;
+const serverCartEnabled = () => isAuthed();
 
 function readGuest(): GuestLine[] {
   if (!isBrowser()) return [];
@@ -65,8 +71,7 @@ function readGuest(): GuestLine[] {
 function writeGuest(lines: GuestLine[]) {
   if (!isBrowser()) return;
   localStorage.setItem(GUEST_CART_KEY, JSON.stringify(lines));
-  window.dispatchEvent(new Event('shopsafe:cart-updated'));
-  window.dispatchEvent(new Event('shopam:cart-updated'));
+  notifyCartUpdated();
 }
 
 function buildGuestItem(line: GuestLine): CartItem {

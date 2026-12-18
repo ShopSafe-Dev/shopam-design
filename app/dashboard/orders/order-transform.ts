@@ -56,9 +56,10 @@ export interface UIOrder {
   /** Discounts on the order (promos app): shop sales and ShopSafeNG promos. */
   pricing?: APIOrder['pricing'];
   shippingType?: 'delivery' | 'pickup' | null;
-  /** Delivery address and a Google Maps link to the buyer's pin (when they set one). */
+  /** Delivery address the buyer typed. */
   address?: string;
-  mapUrl?: string;
+  /** This vendor asked the buyer to cancel the paid order; waiting for the answer. */
+  cancelRequest?: { reason: string; requested_at: string } | null;
 }
 
 /* ─────────────── Status mapping ─────────────── */
@@ -205,9 +206,7 @@ export function transformOrder(order: APIOrder): UIOrder {
     messages,
     shippingType: order.shipping_type ?? null,
     address: order.shipping_address ?? undefined,
-    mapUrl: order.shipping_lat && order.shipping_lng
-      ? `https://www.google.com/maps/search/?api=1&query=${order.shipping_lat},${order.shipping_lng}`
-      : undefined,
+    cancelRequest: order.workflow?.cancel_request ?? null,
     pricing: order.pricing ?? null,
   };
 }

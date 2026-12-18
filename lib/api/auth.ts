@@ -1,5 +1,4 @@
 import apiClient, { API_ENDPOINTS } from './config';
-import { DEV_AUTH_BYPASS, DEV_USER } from '../devAuth';
 import { getState, setUser, clearUser } from '../auth/session';
 import { clearAccessToken, setAccessToken } from '../auth/token';
 import type {
@@ -94,13 +93,11 @@ export const authService = {
 
   /** Sync check against the cached user. Use ensureUser() when you need server truth. */
   isAuthenticated(): boolean {
-    if (DEV_AUTH_BYPASS) return true;
     return getState().user !== null;
   },
 
   /** Cached user (memory / sessionStorage snapshot). May be stale until ensureUser() settles. */
   getCurrentUser(): UserProfile | null {
-    if (DEV_AUTH_BYPASS) return DEV_USER;
     return getState().user;
   },
 
@@ -109,7 +106,6 @@ export const authService = {
    * Deduplicated; resolves null for guests. Pass { force: true } to re-check the server.
    */
   async ensureUser(opts?: { force?: boolean }): Promise<UserProfile | null> {
-    if (DEV_AUTH_BYPASS) return DEV_USER;
     const s = getState();
     if (!opts?.force && s.status !== 'unknown') return s.user;
     if (!inflight) {

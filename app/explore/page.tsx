@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SlidersHorizontal, Loader2 } from 'lucide-react';
@@ -11,10 +12,13 @@ import CategoryPills from '../components/home/CategoryPills';
 import ProductCard from './components/ProductCard';
 import FilterDropdown from './components/FilterDropdown';
 import BottomNav from '../components/BottomNav';
+import ShopTabs from '../components/discover/ShopTabs';
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useLocationFilter } from '@/lib/location/useLocationFilter';
 import { ANYWHERE, locationLabel, locationParams } from '@/lib/api/locations';
 
-export default function ExplorePage() {
+function ExplorePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
@@ -28,14 +32,18 @@ export default function ExplorePage() {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const { location, setLocation, ready: locationReady } = useLocationFilter();
 
-  // Pick up deep-link params from the homepage: ?q= (search) and ?category= (category slug)
+  // Deep links: ?q= (search, also from the header search on any page) and ?category= (category slug).
+  // Reacts to changes too, so searching again from the header while on this page updates the results.
+  const params = useSearchParams();
+  const qParam = params.get('q') ?? '';
+  const categoryParam = params.get('category') ?? '';
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const q = params.get('q');
-    const category = params.get('category');
-    if (q) setSearchQuery(q);
-    if (category) setSelectedCategories([category]);
-  }, []);
+    setSearchQuery(qParam);
+    setPage(1);
+  }, [qParam]);
+  useEffect(() => {
+    if (categoryParam) setSelectedCategories([categoryParam]);
+  }, [categoryParam]);
 
   // Fetch products when filters change (after the saved location filter has been read)
   useEffect(() => {
@@ -122,7 +130,7 @@ export default function ExplorePage() {
         quantity: 1,
         product,
       });
-      window.dispatchEvent(new Event('shopam:cart-updated'));
+      notifyCartUpdated();
       showToast('Added to cart!', 'success');
     } catch (err: any) {
       console.error('Failed to add to cart:', err);
@@ -156,8 +164,9 @@ export default function ExplorePage() {
       <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-8">
         {/* Compact heading + search */}
         <div className="mb-5 text-center">
+          <div className="mb-4"><ShopTabs active="products" /></div>
           <h1 className="font-bricolage text-2xl font-black tracking-tight text-ink sm:text-3xl">
-            Discover Products
+            Discover products
           </h1>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
             Quality products and services from verified vendors across Nigeria.
@@ -304,5 +313,13 @@ export default function ExplorePage() {
 
       <BottomNav />
     </div>
+  );
+}
+
+export default function ExplorePageWithParams() {
+  return (
+    <Suspense fallback={null}>
+      <ExplorePage />
+    </Suspense>
   );
 }

@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Star } from 'lucide-react';
 import { floatingProductSets } from './data';
 
 export default function FloatingGallery() {
@@ -98,13 +97,9 @@ export default function FloatingGallery() {
                       <p className="truncate text-[9px] sm:text-[11px] font-semibold text-slate-800 leading-tight">
                         {product.name}
                       </p>
-                      <div className="mt-0.5 flex items-center justify-between text-[8px] sm:text-[10px] text-slate-400">
-                        <span className="truncate">{product.tag || product.vendor}</span>
-                        <span className="flex items-center gap-0.5 font-medium text-amber-500">
-                          <Star size={9} className="fill-amber-400 text-amber-400" />
-                          {product.rating}
-                        </span>
-                      </div>
+                      {product.tag && (
+                        <p className="mt-0.5 truncate text-[8px] sm:text-[10px] text-slate-400">{product.tag}</p>
+                      )}
                     </div>
                   </Link>
                 </motion.div>

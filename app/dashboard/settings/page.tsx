@@ -384,7 +384,7 @@ function BankSection({ bank, info, onChanged }: { bank: BankDetails | null; info
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+    <section id="bank" className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
       <SectionTitle icon={Banknote} title="Payout account" note="Where your earnings are sent. We look up the account name so you can confirm it is yours." />
       {revoked && (
         <p role="alert" className="mx-4 mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
@@ -446,6 +446,13 @@ function BankSection({ bank, info, onChanged }: { bank: BankDetails | null; info
 export default function SettingsPage() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const { vendor, loading, error, reload } = useVendorProfile();
+
+  // Links like /dashboard/settings#bank (Get set up, emails) land on the right section once it has loaded.
+  useEffect(() => {
+    if (loading || typeof window === 'undefined' || !window.location.hash) return;
+    const el = document.getElementById(window.location.hash.slice(1));
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [loading]);
 
   const signOut = () => {
     authService.logout().finally(() => {

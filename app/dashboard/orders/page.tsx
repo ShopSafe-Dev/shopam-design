@@ -7,7 +7,6 @@ import { Search, Loader2 } from 'lucide-react';
 import { ordersService } from '@/lib/api/services';
 import { transformOrder, type UIOrder, type UIOrderStatus } from './order-transform';
 import OrderConversation from './OrderConversation';
-import ModifyOrderModal, { type ModifyChanges } from './ModifyOrderModal';
 import RejectOrderModal from './RejectOrderModal';
 
 export default function OrdersPage() {
@@ -18,7 +17,8 @@ export default function OrdersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<UIOrder | null>(null);
   const [convError, setConvError] = useState('');
-  const [modifyTarget, setModifyTarget] = useState<UIOrder | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<UIOrder | null>(null);
+  const [notice, setNotice] = useState('');
   const [rejectTarget, setRejectTarget] = useState<UIOrder | null>(null);
 
   const selectedIdRef = useRef<string | undefined>(undefined);
@@ -68,17 +68,18 @@ export default function OrdersPage() {
   const handlePickupDecision = (id: string, action: 'agree' | 'decline', note: string) =>
     run(() => ordersService.pickupDecision(id, action, note), id, 'Could not save your pickup answer.');
 
-  const openModify = (id: string) => setModifyTarget(orders.find((o) => o.id === id) ?? selectedOrder);
+  const openCancel = (id: string) => setCancelTarget(orders.find((o) => o.id === id) ?? selectedOrder);
   const openReject = (id: string) => setRejectTarget(orders.find((o) => o.id === id) ?? selectedOrder);
 
-  const handleModifySave = async (changes: ModifyChanges) => {
-    if (!modifyTarget) return;
+  const handleCancelConfirm = async (reason: string) => {
+    if (!cancelTarget) return;
+    const id = cancelTarget.id;
     await run(
-      () => ordersService.modifyOrder(modifyTarget.id, changes as unknown as Record<string, unknown>),
-      modifyTarget.id,
-      'Failed to send changes. Please try again.'
+      async () => setNotice(await ordersService.vendorCancelOrder(id, reason)),
+      id,
+      'Could not cancel the order. Please try again.'
     );
-    setModifyTarget(null);
+    setCancelTarget(null);
   };
 
   const handleRejectConfirm = async (reason: string) => {
@@ -108,18 +109,26 @@ export default function OrdersPage() {
           onStartDelivery={handleStartDelivery}
           onConfirmHandover={handleConfirmHandover}
           onAccept={handleAccept}
-          onModify={openModify}
+          onCancel={openCancel}
+          notice={notice}
+          onNoticeChange={setNotice}
           onPickupDecision={handlePickupDecision}
           onReject={openReject}
           onSetShippingFee={handleSetShippingFee}
         />
 
         <AnimatePresence>
-          {modifyTarget && (
-            <ModifyOrderModal
-              order={modifyTarget}
-              onClose={() => setModifyTarget(null)}
-              onSave={handleModifySave}
+          {cancelTarget && (
+            <RejectOrderModal
+              title="Cancel order"
+              subtitle={
+                cancelTarget.apiStatus === 'paid'
+                  ? 'The buyer has paid, so they must agree. If they do, they get a full refund. If not, you ship as normal.'
+                  : 'The buyer has not paid. The order is cancelled straight away and the buyer is told why.'
+              }
+              confirmLabel={cancelTarget.apiStatus === 'paid' ? 'Ask buyer to cancel' : 'Cancel order'}
+              onClose={() => setCancelTarget(null)}
+              onConfirm={handleCancelConfirm}
             />
           )}
           {rejectTarget && (
@@ -192,7 +201,7 @@ export default function OrdersPage() {
           filteredOrders.map((order) => (
             <button
               key={order.id}
-              onClick={() => setSelectedOrder(order)}
+              onClick={() => { setNotice(''); setSelectedOrder(order); }}
               className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-transform active:scale-[0.99] md:p-5"
             >
               <div className="flex gap-4">
@@ -222,7 +231,7 @@ export default function OrdersPage() {
                       )}
                       {order.status === 'Completed' && (
                         <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold md:text-xs ${order.apiStatus === 'cancelled' ? 'bg-slate-100 text-slate-600' : 'bg-blue-50 text-blue-600'}`}>
-                          {order.apiStatus === 'cancelled' ? 'Declined' : 'Completed'}
+                          {order.apiStatus === 'cancelled' ? 'Cancelled' : 'Completed'}
                         </span>
                       )}
                     </div>

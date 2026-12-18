@@ -324,6 +324,8 @@ export interface OrderWorkflow {
   steps: { key: string; label: string; owner: 'customer' | 'vendor' | 'system'; state: WorkflowStepState }[];
   actions: string[];
   blocked_reason: string | null;
+  /** The shop asked to cancel this PAID order; the customer must agree (refund) or decline (shop ships). */
+  cancel_request?: { reason: string; requested_at: string } | null;
 }
 
 export interface Order {
@@ -339,7 +341,7 @@ export interface Order {
   status: OrderStatus;
   shipping_type: ShippingType | null;
   shipping_address: string | null;
-  /** Delivery pin from Google Maps (null without a pin). */
+  /** Delivery pin (older orders only; checkout no longer asks for one). */
   shipping_lat?: string | null;
   shipping_lng?: string | null;
   shipping_fee: string;

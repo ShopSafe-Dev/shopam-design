@@ -15,13 +15,18 @@ interface OrderConversationProps {
   onStartDelivery: (orderId: string) => void;
   onConfirmHandover: (orderId: string, code: string) => void;
   onAccept: (orderId: string) => void;
-  onModify: (orderId: string) => void;
   onPickupDecision: (orderId: string, action: 'agree' | 'decline', note: string) => void;
   onReject: (orderId: string) => void;
   onSetShippingFee: (orderId: string, fee: number) => void;
-  /** @deprecated Vendors no longer resolve disputes; ShopSafeNG staff decide. Kept so callers still compile. */
-  onResolveDispute?: (orderId: string, resolution: string) => void;
+  /** Cancel after accepting: unpaid = cancelled at once; paid (not shipped) = the buyer is asked. */
+  onCancel: (orderId: string) => void;
+  /** Success message from the last action (e.g. "Request sent ..."). */
+  notice?: string;
+  onNoticeChange?: (value: string) => void;
 }
+
+/** Statuses where the shop may still cancel (after accepting, before shipping). */
+const VENDOR_CANCEL = ['pending_customer_approval', 'awaiting_shipping_details', 'shipping_set', 'pickup_requested', 'fee_quoted', 'awaiting_payment', 'paid'];
 
 
 function EventChip({ tone, label }: { tone: 'emerald' | 'blue' | 'gray' | 'amber'; label: string }) {
@@ -74,10 +79,12 @@ export default function OrderConversation({
   onStartDelivery,
   onConfirmHandover,
   onAccept,
-  onModify,
   onPickupDecision,
   onReject,
   onSetShippingFee,
+  onCancel,
+  notice,
+  onNoticeChange,
 }: OrderConversationProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [fee, setFee] = useState(SUGGESTED_SHIPPING_FEE);
@@ -97,7 +104,7 @@ export default function OrderConversation({
     <div className="fixed inset-0 z-50 flex flex-col bg-canvas md:static md:z-auto md:h-[calc(100dvh-9.25rem)] md:overflow-hidden md:rounded-2xl md:border md:border-slate-200/80">
       {/* Header */}
       <div className="flex flex-shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 py-3 shadow-sm">
-        <button onClick={onBack} className="-ml-1 p-1 text-slate-600">
+        <button onClick={onBack} aria-label="Back to orders" className="-ml-1 p-1 text-slate-600">
           <ArrowLeft size={22} strokeWidth={2} />
         </button>
         <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${order.avatarColor} font-bold text-white`}>
@@ -119,6 +126,13 @@ export default function OrderConversation({
         <div className="flex flex-shrink-0 items-center justify-between border-b border-red-100 bg-red-50 px-4 py-2.5">
           <span className="text-sm text-red-600">{convError}</span>
           <button onClick={() => onConvErrorChange('')} className="ml-3 text-lg font-bold leading-none text-red-400 hover:text-red-600">×</button>
+        </div>
+      )}
+
+      {notice && (
+        <div className="flex flex-shrink-0 items-center justify-between border-b border-emerald-100 bg-emerald-50 px-4 py-2.5">
+          <span className="text-sm text-emerald-700">{notice}</span>
+          <button onClick={() => onNoticeChange?.('')} aria-label="Dismiss" className="ml-3 text-lg font-bold leading-none text-emerald-500 hover:text-emerald-700">×</button>
         </div>
       )}
 
@@ -245,9 +259,6 @@ export default function OrderConversation({
           {(status === 'shipping_set' || status === 'pickup_requested') && order.address && (
             <p className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
               <span className="font-semibold text-ink">Deliver to:</span> {order.address}
-              {order.mapUrl && (
-                <a href={order.mapUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#FA3728] underline">Open pin in Google Maps</a>
-              )}
             </p>
           )}
 
@@ -293,6 +304,12 @@ export default function OrderConversation({
 
           {(status === 'awaiting_payment') && (
             <p className="rounded-full bg-amber-50 py-2.5 text-center text-xs font-semibold text-amber-700">Awaiting payment from the buyer</p>
+          )}
+
+          {status === 'paid' && order.cancelRequest && (
+            <p className="mb-2 rounded-2xl bg-amber-50 px-4 py-2.5 text-center text-xs font-semibold text-amber-800">
+              You asked the buyer to cancel ({order.cancelRequest.reason}). Waiting for their answer. If they decline, ship as normal.
+            </p>
           )}
 
           {status === 'paid' && !confirmShip && (
@@ -345,7 +362,16 @@ export default function OrderConversation({
           )}
 
           {status === 'cancelled' && (
-            <p className="rounded-full bg-slate-100 py-2.5 text-center text-xs font-semibold text-slate-600">This order was declined</p>
+            <p className="rounded-full bg-slate-100 py-2.5 text-center text-xs font-semibold text-slate-600">This order was cancelled</p>
+          )}
+
+          {VENDOR_CANCEL.includes(status) && !(status === 'paid' && (order.cancelRequest || confirmShip)) && (
+            <button
+              onClick={() => onCancel(order.id)}
+              className="mt-2 w-full py-1.5 text-center text-xs font-semibold text-slate-500 underline-offset-2 hover:text-red-600 hover:underline"
+            >
+              {status === 'paid' ? 'Can\u2019t fulfil this order? Ask the buyer to cancel' : 'Cancel this order'}
+            </button>
           )}
 
           {['delivered', 'completed'].includes(status) && (

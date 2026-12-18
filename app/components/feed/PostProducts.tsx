@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, Loader2, ShoppingBag, Zap } from 'lucide-react';
@@ -19,7 +20,7 @@ function ProductRow({ product, canAdd, actions }: { product: PostProduct; canAdd
     setState('busy');
     try {
       await cartService.addToCart({ product_id: product.id, quantity: 1 });
-      window.dispatchEvent(new Event('shopam:cart-updated'));
+      notifyCartUpdated();
       setState('added');
     } catch {
       setState('error');

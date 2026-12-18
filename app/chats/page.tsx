@@ -81,12 +81,12 @@ export default function ChatsListPage() {
 
   return (
     <div className="min-h-screen bg-canvas pb-28 md:pb-16">
-      <AppBar title="Chats" showBack={false} />
+      <AppBar title="Orders & chats" showBack={false} />
 
       <div className="mx-auto max-w-2xl px-4 py-5 sm:px-6">
         {isAuthenticated && (
           <div role="tablist" className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-slate-200/60 p-1">
-            {([['orders', 'Orders'], ['messages', 'Messages']] as const).map(([key, label]) => (
+            {([['orders', 'My orders'], ['messages', 'Messages']] as const).map(([key, label]) => (
               <button
                 key={key}
                 role="tab"

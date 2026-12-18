@@ -6,7 +6,6 @@ import { motion } from 'framer-motion';
 import { Heart, Star } from 'lucide-react';
 import { authService, followsService } from '@/lib/api';
 import type { Vendor } from '@/lib/api';
-import { DEV_AUTH_BYPASS } from '@/lib/devAuth';
 import { compactNumber, formatCategory, formatVendorName } from '@/lib/format';
 import { formatDistance } from '@/lib/api/locations';
 
@@ -20,11 +19,6 @@ export default function VendorCard({ vendor, index = 0 }: { vendor: Vendor; inde
     e.preventDefault();
     e.stopPropagation();
 
-    // Dev bypass: no real session — just toggle the UI state.
-    if (DEV_AUTH_BYPASS) {
-      setFollowing((v) => !v);
-      return;
-    }
 
     if (!authService.isAuthenticated()) {
       window.location.href = `/auth/signin?redirect=${encodeURIComponent(href)}`;

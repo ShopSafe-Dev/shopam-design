@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import { Bell, Lock } from 'lucide-react';
 import apiClient, { API_ENDPOINTS } from '@/lib/api/config';
-import { DEV_AUTH_BYPASS } from '@/lib/devAuth';
 import { authService, notificationsService } from '@/lib/api';
 import type { Notification } from '@/lib/api';
 import { pageTitle } from './nav';
@@ -37,7 +36,7 @@ export default function VendorDashboardLayout({ children }: { children: React.Re
         return;
       }
       const m = getMode(u);
-      if (m !== 'vendor' && !DEV_AUTH_BYPASS) {
+      if (m !== 'vendor') {
         window.location.replace(homeFor(m));
         return;
       }

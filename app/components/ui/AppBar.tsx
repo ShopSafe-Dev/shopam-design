@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import AppHeader from '@/app/components/AppHeader';
+import { HeaderSearchButton } from '@/app/components/search/HeaderSearch';
 
 
 export default function AppBar({
@@ -20,7 +21,7 @@ export default function AppBar({
 
   return (
     <>
-    {/* Desktop: the full site header (Products, Feeds, Vendors, cart, chats) so no page is a dead end.
+    {/* Desktop: the full site header (Feed, Products, Vendors, search, cart, chats) so no page is a dead end.
         Phones get the same sections from the bottom navigation. */}
     <div className="hidden md:block">
       <AppHeader />
@@ -40,6 +41,8 @@ export default function AppBar({
           {title}
         </h1>
         {action}
+        {/* Phones: search from every screen (desktop has it in AppHeader above). */}
+        <HeaderSearchButton className="md:hidden" />
       </div>
     </header>
     </>

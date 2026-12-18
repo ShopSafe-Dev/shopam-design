@@ -13,6 +13,7 @@ import { money } from '@/lib/order-steps';
 import { promosApi, type Quote } from '@/lib/api/promos';
 import AppBar from '@/app/components/ui/AppBar';
 import BottomNav from '@/app/components/BottomNav';
+import Modal from '@/app/components/ui/Modal';
 
 export default function CartPage() {
   const [cart, setCart] = useState<Cart | null>(null);
@@ -103,8 +104,9 @@ export default function CartPage() {
     }
   };
 
+  const [confirmClear, setConfirmClear] = useState(false);
   const handleClearCart = async () => {
-    if (!confirm('Are you sure you want to clear your entire cart?')) return;
+    setConfirmClear(false);
     try {
       setIsLoading(true);
       await cartService.clearCart();
@@ -200,7 +202,7 @@ export default function CartPage() {
         action={
           hasItems ? (
             <button
-              onClick={handleClearCart}
+              onClick={() => setConfirmClear(true)}
               className="shrink-0 text-[12px] font-bold text-slate-600 transition-colors hover:text-[#FA3728]"
             >
               Clear all
@@ -454,6 +456,24 @@ export default function CartPage() {
         {error && <p className="px-1 text-center text-xs text-red-500">{error}</p>}
       </div>
 
+      <Modal
+        open={confirmClear}
+        title="Clear your cart?"
+        description="Every item from every shop will be removed. This cannot be undone."
+        onClose={() => setConfirmClear(false)}
+        footer={
+          <div className="flex gap-2">
+            <button onClick={() => setConfirmClear(false)} className="flex-1 rounded-full border border-slate-200 py-3 text-sm font-semibold text-ink">
+              Keep items
+            </button>
+            <button onClick={handleClearCart} className="flex-1 rounded-full bg-red-600 py-3 text-sm font-bold text-white hover:bg-red-700">
+              Clear cart
+            </button>
+          </div>
+        }
+      >
+        <p className="text-sm text-slate-600">You can add items again from the product pages.</p>
+      </Modal>
       <BottomNav />
     </div>
   );

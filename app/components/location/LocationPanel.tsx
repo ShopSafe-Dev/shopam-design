@@ -27,7 +27,7 @@ function loadPlaces(): Promise<ShopLocations> {
 
 /**
  * The location choices on their own (Anywhere / Near me / Area), without a button or popover around them.
- * Used inside the Filters panels on Explore and Shops, and by the LocationFilter pill.
+ * Used inside the Filters panels on Explore and Shops.
  */
 export default function LocationPanel({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
   const [tab, setTab] = useState<Tab>(value.mode);

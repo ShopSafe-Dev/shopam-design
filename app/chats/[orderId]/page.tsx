@@ -101,6 +101,20 @@ export default function OrderChatPage() {
     }
   };
 
+  // The shop asked to cancel this PAID order: agree (order cancelled, full refund) or decline (shop must ship).
+  const [answerNotice, setAnswerNotice] = useState('');
+  const handleAnswerCancel = async (answer: 'agree' | 'decline') => {
+    setActing(true);
+    try {
+      setAnswerNotice(await ordersService.answerCancel(orderId, answer));
+      await refreshOrder();
+    } catch (e) {
+      await failWith(e, 'Could not send your answer. Please try again.');
+    } finally {
+      setActing(false);
+    }
+  };
+
   const handleRequestChanges = () => {
     router.push(`/chats/${orderId}/messages`);
   };
@@ -260,6 +274,36 @@ export default function OrderChatPage() {
 
       <div className="flex-shrink-0 border-t border-slate-200/70 bg-white pb-[max(env(safe-area-inset-bottom),12px)]">
         <div className="mx-auto max-w-2xl px-4 py-3 sm:px-6">
+          {answerNotice && (
+            <p className="mb-2 rounded-2xl bg-emerald-50 px-4 py-2.5 text-center text-[13px] font-semibold text-emerald-700">{answerNotice}</p>
+          )}
+          {actions.includes('answer_cancel') && order?.workflow?.cancel_request && (
+            <div className="mb-2 rounded-2xl border border-amber-200 bg-amber-50 p-3">
+              <p className="text-[13px] font-semibold text-amber-900">{vendorName} can&apos;t fulfil this order and asked to cancel it.</p>
+              <p className="mt-0.5 text-[12px] text-amber-800">Reason: {order.workflow.cancel_request.reason}</p>
+              <p className="mt-1 text-[12px] text-amber-800">
+                If you agree, the order is cancelled and you get a full refund to the card or account you paid with.
+              </p>
+              <div className="mt-2.5 flex gap-2">
+                <button
+                  type="button"
+                  disabled={acting}
+                  onClick={() => handleAnswerCancel('decline')}
+                  className="flex-1 rounded-full border border-slate-300 bg-white py-2.5 text-[13px] font-semibold text-ink disabled:opacity-50"
+                >
+                  Keep my order
+                </button>
+                <button
+                  type="button"
+                  disabled={acting}
+                  onClick={() => handleAnswerCancel('agree')}
+                  className="flex-1 rounded-full bg-ink py-2.5 text-[13px] font-bold text-white disabled:opacity-50"
+                >
+                  {acting ? 'Sending…' : 'Cancel and refund me'}
+                </button>
+              </div>
+            </div>
+          )}
           {actions.includes('report_not_received') && (
             <button
               type="button"

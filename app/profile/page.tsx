@@ -11,10 +11,11 @@ import {
   Receipt,
   Settings,
   Store,
-  Scale, Bookmark } from 'lucide-react';
+  Scale, Bookmark, ShoppingBag } from 'lucide-react';
 import { apiClient, authService } from '@/lib/api';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import type { UserProfile } from '@/lib/api';
+import GetSetUp from '@/app/components/onboarding/GetSetUp';
 import AppBar from '@/app/components/ui/AppBar';
 import BottomNav from '@/app/components/BottomNav';
 
@@ -148,6 +149,8 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        <GetSetUp role="customer" />
+
         {/* Stats */}
         <div className="grid grid-cols-2 gap-3">
           <StatTile value={stats?.following ?? null} label="Following" />
@@ -162,6 +165,7 @@ export default function ProfilePage() {
         <section className="space-y-2">
           <h2 className="px-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">Account</h2>
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+            <MenuRow icon={ShoppingBag} title="My orders" subtitle="Track, pay for and manage your orders" href="/chats" />
             <MenuRow icon={Settings} title="Settings" subtitle="Profile, password and notifications" href="/profile/settings" />
             <MenuRow icon={Bookmark} title="Saved" subtitle="Products and posts you saved" href="/saved" />
             <MenuRow icon={Receipt} title="Payment history" subtitle="Receipts for your orders" href="/profile/payments" />

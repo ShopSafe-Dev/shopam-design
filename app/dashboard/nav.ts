@@ -7,6 +7,7 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
+/** The one list of vendor dashboard pages (desktop sidebar, phone bottom bar + "More" sheet, page titles). */
 export const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Home', icon: Home },
   { href: '/dashboard/posts', label: 'Posts', icon: Newspaper },
@@ -20,6 +21,11 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard/settings', label: 'Settings', icon: Settings },
   { href: '/dashboard/support', label: 'Help & support', icon: LifeBuoy },
 ];
+
+/** On phones these four sit in the bottom bar; the rest go in the "More" sheet, in NAV_ITEMS order. */
+export const PRIMARY_HREFS = ['/dashboard', '/dashboard/posts', '/dashboard/orders', '/dashboard/messages'];
+export const PRIMARY_ITEMS: NavItem[] = PRIMARY_HREFS.map((h) => NAV_ITEMS.find((i) => i.href === h)!);
+export const MORE_ITEMS: NavItem[] = NAV_ITEMS.filter((i) => !PRIMARY_HREFS.includes(i.href));
 
 /** Home is /dashboard, the parent of every other page, so it only matches exactly. */
 export function isNavActive(pathname: string, href: string): boolean {

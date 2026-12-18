@@ -12,6 +12,8 @@ import BottomNav from '../components/BottomNav';
 import { useLiveFeed } from '@/lib/feed/useLiveFeed';
 import { personalFeedApi, type FeedTab } from '@/lib/feed/api';
 import InterestPicker from '../components/feed/InterestPicker';
+import GetSetUp from '../components/onboarding/GetSetUp';
+import StoriesBar from '../components/stories/StoriesBar';
 
 export default function FeedPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -149,7 +151,9 @@ export default function FeedPage() {
 
           {/* Center — the feed timeline */}
           <div className="mx-auto w-full max-w-xl">
+            <StoriesBar signedIn={isAuthenticated} />
             {isAuthenticated && <InterestPicker onSaved={() => { setPage(1); void loadPage(1); }} />}
+            {isAuthenticated && <div className="mb-4"><GetSetUp role="customer" compact /></div>}
 
             {/* Tabs (mobile; the left rail has them on large screens) */}
             <div className={`mb-4 grid gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200 lg:hidden ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>

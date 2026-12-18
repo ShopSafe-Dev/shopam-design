@@ -159,7 +159,7 @@ export default function LocationSection() {
           : 'Not listed in "near me" yet.';
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+    <section id="location" className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
       <div className="border-b border-slate-100 px-4 py-3">
         <div className="flex items-center gap-2">
           <MapPin size={16} className="text-ink" />

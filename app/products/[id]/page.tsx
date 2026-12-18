@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { useEffect, useState } from 'react';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import { useParams, useRouter } from 'next/navigation';
@@ -204,7 +205,7 @@ export default function ProductDetailPage() {
       addon_ids: (opts?.addons ?? []).map((a) => a.id),
       addonDetails: opts?.addons ?? [],
     });
-    window.dispatchEvent(new Event('shopam:cart-updated'));
+    notifyCartUpdated();
   };
 
   const handleAddToCart = async () => {

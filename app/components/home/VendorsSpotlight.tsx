@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { BadgeCheck } from 'lucide-react';
 import { vendorCards } from './data';
 
 export default function VendorsSpotlight() {
@@ -103,7 +102,6 @@ export default function VendorsSpotlight() {
           {vendorCards.map((vendor, i) => {
             const relIndex = (i - activeIdx + vendorCards.length) % vendorCards.length;
             const slot = getSlotStyles(relIndex);
-            const isFront = relIndex === 0;
 
             return (
               <motion.div
@@ -147,9 +145,6 @@ export default function VendorsSpotlight() {
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent p-2.5 sm:p-3 pt-8 sm:pt-10 text-white">
                       <div className="flex items-center gap-1">
                         <p className="truncate text-xs sm:text-sm font-bold">{vendor.name}</p>
-                        {isFront && (
-                          <BadgeCheck size={14} className="shrink-0 text-[#2563EB]" />
-                        )}
                       </div>
                       <p className="truncate text-[9px] sm:text-xs text-white/80">{vendor.tag}</p>
                     </div>

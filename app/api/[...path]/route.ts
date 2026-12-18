@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SLASH_ROUTES } from '@/lib/api/slash-routes';
+import { BACKEND_API_URL, backendNotConfigured } from '@/lib/api/env.server';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 
-const BACKEND = process.env.BACKEND_API_URL || 'https://stag-api.shopsafeng.com';
+const BACKEND = BACKEND_API_URL;
 
 const DROP_REQUEST_HEADERS = new Set([
   'host',
@@ -23,6 +24,7 @@ const DROP_RESPONSE_HEADERS = new Set([
 ]);
 
 async function proxy(request: NextRequest, segments: string[]): Promise<NextResponse> {
+  if (!BACKEND) return backendNotConfigured();
   const rawPath = segments.join('/');
 
   if (segments.some((s) => s === '.' || s === '..' || s.includes('..'))) {

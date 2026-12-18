@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -27,13 +28,15 @@ import { compactNumber } from '@/lib/format';
 import ShopStats from '@/app/components/vendors/ShopStats';
 import ReportModal from '@/app/components/trust/ReportModal';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
-import { DEV_AUTH_BYPASS } from '@/lib/devAuth';
 import AppHeader from '../../components/AppHeader';
 import ProductCard from '../../explore/components/ProductCard';
 import PostCard from '../../components/feed/PostCard';
 import { toFeedPost, type FeedPost } from '../../components/feed/data';
 import BusinessCover from '@/app/components/BusinessCover';
 import BottomNav from '../../components/BottomNav';
+import StoryViewer from '../../components/stories/StoryViewer';
+import { StoryRing } from '../../components/stories/StoriesBar';
+import { storiesApi, type StoryGroup } from '@/lib/api/stories';
 
 type Tab = 'products' | 'posts' | 'info';
 
@@ -69,6 +72,13 @@ export default function VendorShopPage() {
   const [followBusy, setFollowBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  // Shop stories: ring around the logo, tap to watch.
+  const [stories, setStories] = useState<StoryGroup | null>(null);
+  const [watching, setWatching] = useState(false);
+  useEffect(() => {
+    if (!vendorId) return;
+    storiesApi.ofVendor(vendorId).then((g) => setStories(g.stories.length ? g : null)).catch(() => setStories(null));
+  }, [vendorId]);
 
   useEffect(() => {
     if (!vendorId) return;
@@ -133,7 +143,7 @@ export default function VendorShopPage() {
   const addToCart = async (item: ProductService) => {
     try {
       await cartService.addToCart({ product_id: item.id, quantity: 1, product: item });
-      window.dispatchEvent(new Event('shopam:cart-updated'));
+      notifyCartUpdated();
       showToast('Added to cart!', 'success');
     } catch {
       showToast('Failed to add to cart.', 'error');
@@ -141,11 +151,6 @@ export default function VendorShopPage() {
   };
 
   const toggleFollow = async () => {
-    // Dev bypass: no real session — just toggle the UI state.
-    if (DEV_AUTH_BYPASS) {
-      setFollowing((v) => !v);
-      return;
-    }
 
     if (!authService.isAuthenticated()) {
       window.location.href = `/auth/signin?redirect=${encodeURIComponent(`/vendors/${vendorId}`)}`;
@@ -279,16 +284,43 @@ export default function VendorShopPage() {
 
         {/* Centered identity */}
         <div className="relative -mt-14 flex flex-col items-center px-4 text-center sm:-mt-16">
-          <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-canvas bg-white shadow-md sm:h-28 sm:w-28">
-            {vendor.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={vendor.avatar} alt={vendor.name} className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#FA3728] to-[#E31B23] text-3xl font-black text-white">
-                {vendor.name[0]}
+          {(() => {
+            const avatar = (
+              <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-canvas bg-white shadow-md sm:h-28 sm:w-28">
+                {vendor.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={vendor.avatar} alt={vendor.name} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#FA3728] to-[#E31B23] text-3xl font-black text-white">
+                    {vendor.name[0]}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+            return stories ? (
+              <button type="button" onClick={() => setWatching(true)} aria-label={`Watch ${vendor.name}'s story`}>
+                <StoryRing unseen={stories.has_unseen}>{avatar}</StoryRing>
+              </button>
+            ) : avatar;
+          })()}
+          {watching && stories && (
+            <StoryViewer
+              groups={[stories]}
+              startGroup={0}
+              signedIn={authService.isAuthenticated()}
+              onClose={() => setWatching(false)}
+              onSeen={(id) => setStories((g) => {
+                if (!g) return g;
+                const list = g.stories.map((s) => (s.id === id ? { ...s, seen: true } : s));
+                return { ...g, stories: list, has_unseen: list.some((s) => !s.seen) };
+              })}
+              onDeleted={(id) => setStories((g) => {
+                if (!g) return g;
+                const list = g.stories.filter((s) => s.id !== id);
+                return list.length ? { ...g, stories: list } : null;
+              })}
+            />
+          )}
 
           <div className="mt-4 flex items-center gap-2">
             <h1 className="font-bricolage text-3xl font-black tracking-tight text-ink sm:text-4xl">

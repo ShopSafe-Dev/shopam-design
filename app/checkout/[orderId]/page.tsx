@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -20,8 +21,6 @@ import OrderProgress from '@/app/components/OrderProgress';
 import OrderSteps from '@/app/components/OrderSteps';
 import PaymentStep from './PaymentStep';
 import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
-import AddressPicker, { type PickedAddress } from '@/app/components/location/AddressPicker';
-import { mapsEnabled } from '@/lib/maps/google';
 
 /**
  * delivery: buyer chooses delivery (address + map pin) or pickup
@@ -58,8 +57,6 @@ export default function CheckoutPage() {
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [phone, setPhone] = useState('');
-  const useMap = mapsEnabled();
-  const [picked, setPicked] = useState<PickedAddress>({ address: '', lat: null, lng: null });
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -116,8 +113,8 @@ export default function CheckoutPage() {
   const items = order?.items ?? [];
 
   const handleContinueToPayment = async () => {
-    const typedAddress = useMap ? picked.address.trim() : [address.trim(), city.trim()].filter(Boolean).join(', ');
-    if (shippingType === 'delivery' && (useMap ? !typedAddress : !address.trim() || !city.trim())) {
+    const typedAddress = [address.trim(), city.trim()].filter(Boolean).join(', ');
+    if (shippingType === 'delivery' && (!address.trim() || !city.trim())) {
       setError('Please add your delivery address.');
       return;
     }
@@ -127,11 +124,7 @@ export default function CheckoutPage() {
       const withPhone = phone.trim() ? `${typedAddress} (phone: ${phone.trim()})` : typedAddress;
       await ordersService.setShipping(orderId, shippingType === 'pickup'
         ? { shipping_type: 'pickup' }
-        : {
-            shipping_type: 'delivery',
-            shipping_address: withPhone,
-            ...(useMap && picked.lat !== null && picked.lng !== null ? { shipping_lat: picked.lat, shipping_lng: picked.lng } : {}),
-          });
+        : { shipping_type: 'delivery', shipping_address: withPhone });
       await load(true); // moves to 'waiting' (vendor fee pending) or 'payment' if the fee is already in
     } catch (e) {
       const err = e as { response?: { status?: number; data?: { error?: string } } };
@@ -176,7 +169,7 @@ export default function CheckoutPage() {
   const handlePaid = async () => {
     setStep('done');
     await load(true);
-    window.dispatchEvent(new Event('shopam:cart-updated'));
+    notifyCartUpdated();
   };
 
   if (loading) {
@@ -327,21 +320,7 @@ export default function CheckoutPage() {
                   })}
                 </div>
 
-                {shippingType === 'delivery' && useMap ? (
-                  <div className="mt-5 space-y-4">
-                    <AddressPicker onChange={setPicked} />
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-600">Phone for the rider (optional)</label>
-                      <input
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        inputMode="tel"
-                        placeholder="080…"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base text-ink outline-none focus:border-ink sm:text-sm"
-                      />
-                    </div>
-                  </div>
-                ) : shippingType === 'delivery' ? (
+                {shippingType === 'delivery' ? (
                   <div className="mt-5 space-y-4">
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-slate-600">Street address</label>
