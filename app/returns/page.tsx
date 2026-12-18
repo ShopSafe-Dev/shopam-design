@@ -4,7 +4,7 @@ import { RETURNS } from '@/lib/legal/returns';
 
 export const metadata: Metadata = {
   title: 'Returns and Refunds',
-  description: 'Returns and Refunds for ShopSafeNG, operated by ShopAm Limited.',
+  description: 'Returns and Refunds for ShopSafeNG, operated by ShopSafeNG Online Solutions Limited.',
 };
 
 export default function Page() {

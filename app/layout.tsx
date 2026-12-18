@@ -4,6 +4,8 @@ import "./globals.css";
 import { ThemeProvider } from "./context/ThemeContext";
 import JsonLd from "@/components/JsonLd";
 import AuthBootstrap from "./components/AuthBootstrap";
+import NotificationPing from "./components/NotificationPing";
+import { SITE } from "@/lib/site";
 
 const jakartaSans = Plus_Jakarta_Sans({ 
   subsets: ["latin"],
@@ -41,7 +43,7 @@ export const metadata: Metadata = {
     default: "ShopSafeNG - Nigeria's Trusted Online Marketplace | Shop from Verified Vendors",
     template: "%s | ShopSafeNG"
   },
-  description: "Discover quality products and services from trusted vendors across Nigeria. Shop electronics, fashion, food, beauty, home services and more. 500+ verified vendors, 50+ categories, 24/7 support.",
+  description: "Discover quality products and services from trusted vendors across Nigeria. Shop fashion, food, beauty, home and more, and pay safely: your money is held until you confirm delivery.",
   keywords: [
     "online shopping Nigeria",
     "Nigerian marketplace",
@@ -67,7 +69,7 @@ export const metadata: Metadata = {
     address: false,
     telephone: false,
   },
-  metadataBase: new URL('https://shopsafe.ng'),
+  metadataBase: new URL(SITE.url),
   alternates: {
     canonical: '/',
   },
@@ -75,17 +77,14 @@ export const metadata: Metadata = {
     icon: [
       { url: '/images/shopsafe-icon.svg', type: 'image/svg+xml' },
       { url: '/images/Vector.png' },
-      { url: '/icon.png', type: 'image/png', sizes: '32x32' },
-      { url: '/icon.svg', type: 'image/svg+xml' },
     ],
-    apple: [
-      { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
-    ],
+    // /icon.png, /icon.svg and /apple-icon.png do not exist (404 on every page); add them to public/ to list them again.
+    apple: [{ url: '/images/Vector.png' }],
   },
   openGraph: {
     title: "ShopSafeNG - Nigeria's Trusted Online Marketplace",
-    description: "Shop from 500+ verified vendors across 50+ categories. Quality products, trusted service, 24/7 support.",
-    url: 'https://shopsafe.ng',
+    description: "Shop from verified vendors across Nigeria. Your money is held until you confirm delivery.",
+    url: SITE.url,
     siteName: 'ShopSafeNG',
     images: [
       {
@@ -101,7 +100,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: "ShopSafeNG - Nigeria's Trusted Online Marketplace",
-    description: "Shop from 500+ verified vendors. Quality products, trusted service.",
+    description: "Shop from verified vendors across Nigeria. Pay safely.",
     images: ['/twitter-image.jpg'],
     creator: '@shopsafeng',
   },
@@ -134,6 +133,7 @@ export default function RootLayout({
       <body className={jakartaSans.className}>
         <ThemeProvider>
           <AuthBootstrap />
+          <NotificationPing />
           {children}
         </ThemeProvider>
       </body>

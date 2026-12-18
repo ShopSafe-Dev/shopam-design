@@ -18,9 +18,9 @@ export const PRIVACY: LegalDoc = {
     {
       title: 'What we collect',
       body: [
-        '- Account details: name, email, phone number, password (stored only as a one-way hash with a unique salt), profile picture. If you sign in with Google, we receive your name, email and Google account ID from Google; we never see your Google password.',
+        '- Account details: name, email, phone number, password (stored only as a one-way hash with a unique salt), profile picture.',
         '- Shop details (vendors): shop name, registered business name, CAC registration number, Tax ID, business address and location (state, area, map pin), logo and banner, payout bank account name and number, and any documents you choose to upload.',
-        '- Orders and payments: what you order, prices, order status, delivery or pickup choice, delivery address, an optional map pin and rider phone number, messages with the vendor, disputes and refunds. Card details are handled by Monnify; we do not store full card numbers.',
+        '- Orders and payments: what you order, prices, order status, delivery or pickup choice, delivery address, an optional rider phone number, messages with the vendor, disputes and refunds. Card details are handled by Monnify; we do not store full card numbers.',
         '- Content you post: posts, photos, videos, stories, reviews, comments, questions, reports, support tickets.',
         '- Activity: products and posts you save, like, follow or hide, interests you pick, story views, and (anonymously, without cookies) counts of how often posts are seen.',
         '- Technical data: IP address, device and browser type, and security logs (sign-ins, important account actions) kept to protect accounts and investigate abuse.',
@@ -45,16 +45,16 @@ export const PRIVACY: LegalDoc = {
         '- Sign-in cookie (essential): keeps you signed in securely. It cannot be read by scripts on the page.',
         '- Mode cookie (essential): remembers whether you are using the shopper or shop view.',
         '- Local storage on your device: your theme and a guest cart before you sign in.',
-        'Google sets its own cookies only when you use "Continue with Google" or the address map at checkout. Because we do not use non-essential cookies, we do not show a cookie banner. If that changes, we will ask for your consent first.',
+        'Because we do not use non-essential cookies, we do not show a cookie banner. If that changes, we will ask for your consent first.',
       ],
     },
     {
       title: 'Who we share data with',
       body: [
         'We never sell your personal data. We share it only as needed:',
-        '- With the vendor of your order: your name, order details, delivery address, map pin and any phone number or note you add, so they can fulfil it.',
+        '- With the vendor of your order: your name, order details, delivery address and any phone number or note you add, so they can fulfil it.',
         '- With buyers: a shop\u2019s shop name, logo, city or area, ratings and public posts. Registered business names, CAC numbers, Tax IDs and bank details are never shown to buyers.',
-        '- With service providers bound by contract to protect it: Monnify / Moniepoint (payments, refunds, payouts, bank-name checks), Amazon Web Services (hosting, storage, video processing and email), Google (sign-in and address search, if you use them), Aiven (product search), and Meta (WhatsApp order updates, only if you turn them on).',
+        '- With service providers bound by contract to protect it: Monnify / Moniepoint (payments, refunds, payouts, bank-name checks), Amazon Web Services (hosting, storage, video processing and email), Aiven (product search), and Meta (WhatsApp order updates, only if you turn them on).',
         '- With authorities: tax authorities, regulators, courts or law enforcement where the law requires it, or to protect users from fraud or harm.',
         '- If our business is sold or merged, with the new owner, who must respect this policy.',
       ],
@@ -62,7 +62,7 @@ export const PRIVACY: LegalDoc = {
     {
       title: 'Transfers outside Nigeria',
       body: [
-        'Some of our providers store or process data outside Nigeria: our servers are hosted by Amazon Web Services in South Africa, and Google and other providers may process data in other countries, including the United States and the European Union.',
+        'Some of our providers store or process data outside Nigeria: our servers are hosted by Amazon Web Services in South Africa, and other providers may process data in other countries, including the United States and the European Union.',
         'We only transfer data where the NDPA allows it (sections 41 to 43): to countries or recipients that give an adequate level of protection, or under binding contractual clauses that require them to protect it to NDPA standards. We record the basis for each transfer. For users in the EU, EEA or United Kingdom, we rely on adequacy decisions or on appropriate safeguards such as standard contractual clauses or the UK International Data Transfer Agreement.',
       ],
     },

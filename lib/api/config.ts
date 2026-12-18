@@ -1,12 +1,10 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
-import { ensureDevSession } from '../devAuth';
 import { clearUser } from '../auth/session';
 import { clearAccessToken, getValidAccessToken, refreshAccessToken } from '../auth/token';
 import { API_BASE_URL, API_IS_CROSS_ORIGIN } from './env';
 
 // Base URL comes from env (see lib/api/env.ts). Empty = same-origin Next.js proxy.
 export { API_BASE_URL };
-
 
 const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -15,8 +13,6 @@ const apiClient: AxiosInstance = axios.create({
   withCredentials: API_IS_CROSS_ORIGIN,
 });
 
-// Dev-only: set the role hint cookie for the dev auth bypass.
-ensureDevSession();
 
 // Auth model: the short-lived access token is held in memory (lib/auth/token.ts) and sent as
 // `Authorization: Bearer`. The long-lived refresh token is an HttpOnly cookie that only the
@@ -124,7 +120,6 @@ export const API_ENDPOINTS = {
   // does not issue a 308 redirect before the proxy can handle the request.
   CATEGORIES: {
     LIST: '/api/commerce/categories',
-    DETAIL: (id: string) => `/api/commerce/categories/${id}`,
   },
 
   // Discovery — use /search/ for keyword queries (takes ?q=); products list
@@ -132,7 +127,6 @@ export const API_ENDPOINTS = {
   SEARCH: '/api/commerce/search/',
   VENDORS: '/api/commerce/vendors/',
   VENDOR_DETAIL: (id: string | number) => `/api/commerce/vendors/${id}/`,
-  VENDOR_REVIEWS: '/api/commerce/vendors/reviews/',
 
   // Cart
   CART: {
@@ -145,55 +139,27 @@ export const API_ENDPOINTS = {
   // Orders
   ORDERS: {
     VENDOR_LIST: '/api/commerce/vendor/orders',
-    LIST: '/api/commerce/orders',
     PLACE: '/api/commerce/orders/place',
-    FILTER: '/api/commerce/orders/filter',
     HISTORY: '/api/commerce/orders/history',
     DETAIL: (id: string) => `/api/commerce/orders/filter?order_id=${id}`,
-    UPDATE: (id: string) => `/api/commerce/orders/${id}/`,
     VENDOR_REVIEW: (id: string) => `/api/commerce/orders/${id}/vendor-review`,
     CUSTOMER_APPROVE: (id: string) => `/api/commerce/orders/${id}/customer-approve`,
     SET_SHIPPING: (id: string) => `/api/commerce/orders/${id}/set-shipping`,
     SET_SHIPPING_FEE: (id: string) => `/api/commerce/orders/${id}/set-shipping-fee`,
-    PAYMENT_DECISION: (id: string) => `/api/commerce/orders/${id}/payment-decision`,
     START_DELIVERY: (id: string) => `/api/commerce/orders/${id}/start-delivery`,
     CONFIRM_HANDOVER: (id: string) => `/api/commerce/orders/${id}/confirm-handover`,
-    RAISE_DISPUTE: (id: string) => `/staff/dispute/create/${id}`,
-    DISPUTES: '/api/commerce/disputes/',
-  },
-
-  // Payments (Monnify)
-  PAYMENTS: {
-    INIT: '/api/payments/checkout/init',
-    DIRECT_CHARGE: '/api/payments/direct-charge',
-    BANK_TRANSFER: '/api/payments/bank-transfer',
-    AUTHORIZE_OTP: '/api/payments/authorize-otp',
-    HISTORY: '/api/payments/history',
-    PENDING: '/api/payments/pending',
-    STATUS: (txRef: string) => `/api/payments/status/${txRef}`,
-    DETAIL: (txRef: string) => `/api/payments/detail/${txRef}`,
   },
 
   // Notifications
   NOTIFICATIONS: {
     LIST: '/api/notifications/notifications',
-    DETAIL: (id: number) => `/api/notifications/notifications/${id}`,
     MARK_READ: (id: number) => `/api/notifications/notifications/${id}/mark_read`,
     MARK_ALL_READ: '/api/notifications/notifications/mark_all_read',
   },
 
-  // Messages / DM
-  MESSAGES: {
-    LIST: '/api/posts/messages',
-    THREAD: '/api/posts/messages/thread',
-    DETAIL: (id: string) => `/api/posts/messages/${id}`,
-  },
-
   REVIEWS: {
-    LIST: '/api/commerce/vendors/reviews',
+    PRODUCT_LIST: (productId: string) => `/api/reviews/products/${productId}/reviews`,
     CREATE: '/api/commerce/vendors/reviews',
-    UPDATE: (id: number) => `/api/commerce/vendors/reviews/${id}`,
-    DELETE: (id: number) => `/api/commerce/vendors/reviews/${id}`,
   },
 
   // Social - Posts
@@ -201,22 +167,6 @@ export const API_ENDPOINTS = {
     LIST: '/api/socialposts',
     CREATE: '/api/socialposts',
     DETAIL: (id: number) => `/api/socialposts/${id}`,
-    UPDATE: (id: number) => `/api/socialposts/${id}`,
-    DELETE: (id: number) => `/api/socialposts/${id}`,
-  },
-
-  // Social - Likes
-  LIKES: {
-    CREATE: '/api/sociallikes',
-    DELETE: (id: number) => `/api/sociallikes/${id}`,
-  },
-
-  // Social - Comments
-  COMMENTS: {
-    LIST: '/api/socialcomments/',
-    CREATE: '/api/socialcomments/',
-    UPDATE: (id: number) => `/api/socialcomments/${id}`,
-    DELETE: (id: number) => `/api/socialcomments/${id}`,
   },
 
   // Social - Follows
@@ -225,9 +175,4 @@ export const API_ENDPOINTS = {
     DELETE: (id: number) => `/api/socialfollows/${id}`,
   },
 
-  // Transactions
-  TRANSACTIONS: {
-    LIST: '/api/commercetransactions/',
-    DETAIL: (id: string) => `/api/commercetransactions/${id}`,
-  },
 };

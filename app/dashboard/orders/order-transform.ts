@@ -1,3 +1,5 @@
+import { dateTimeLabel, listStamp } from '@/app/components/chat/time';
+import { cancelStory, stepTimes } from '@/lib/orders/timeline';
 import type { Order as APIOrder, OrderStatus as APIOrderStatus } from '@/lib/api/types';
 
 /* ─────────────── UI Types ─────────────── */
@@ -36,6 +38,13 @@ export interface ConversationMessage {
   address?: string;
   reason?: string;
   content?: string;
+  /** Real time of the step (ISO), for the day separators and the time inside the bubble. */
+  at?: string | null;
+  /** Who it came from: the buyer (left), this shop (right) or ShopSafeNG (middle). */
+  side?: 'buyer' | 'shop' | 'system';
+  /** Cancelled card: title and lines from the point of view of the shop. */
+  title?: string;
+  lines?: string[];
 }
 
 export interface UIOrder {
@@ -56,9 +65,14 @@ export interface UIOrder {
   /** Discounts on the order (promos app): shop sales and ShopSafeNG promos. */
   pricing?: APIOrder['pricing'];
   shippingType?: 'delivery' | 'pickup' | null;
-  /** Delivery address and a Google Maps link to the buyer's pin (when they set one). */
+  /** Delivery address the buyer typed. */
   address?: string;
-  mapUrl?: string;
+  /** Delivered: the buyer can report a problem until then; the payout follows. */
+  disputeUntil?: string | null;
+  /** This vendor asked the buyer to cancel the paid order; waiting for the answer. */
+  cancelRequest?: { reason: string; requested_at: string } | null;
+  /** Reasons the shop can pick when cancelling (from the server). */
+  cancelReasons?: { code: string; label: string }[];
 }
 
 /* ─────────────── Status mapping ─────────────── */
@@ -102,14 +116,14 @@ const ACCEPTED = [
  * one card whose badge mutates.
  */
 export function transformOrder(order: APIOrder): UIOrder {
-  const extra = order as unknown as { rejection_reason?: string; dispute_reason?: string };
+  const at = stepTimes(order);
   const colorIndex = order.customer.charCodeAt(0) % AVATAR_COLORS.length;
   const shortId = order.customer.substring(0, 8).toUpperCase();
   const buyerName = order.customer_name || `Buyer #${shortId}`;
   const avatar = (order.customer_name || shortId).substring(0, 2).toUpperCase();
-  const time = new Date(order.created_at).toLocaleTimeString('en-NG', {
-    hour: '2-digit', minute: '2-digit',
-  });
+  // List row: time today, else "Yesterday" / weekday / date. Timeline cards: the step's real date and time.
+  const time = listStamp(order.created_at);
+  const placedAt = dateTimeLabel(order.created_at);
 
   // The price frozen on the order (VAT and add-ons included), not the product's price today.
   const unitOf = (item: (typeof order.items)[number]) =>
@@ -135,7 +149,9 @@ export function transformOrder(order: APIOrder): UIOrder {
   messages.push({
     id: `order-${order.id}`,
     type: 'order_card',
-    timestamp: time,
+    timestamp: placedAt,
+    at: at.placed,
+    side: 'buyer',
     fromBuyer: true,
     items,
     subtotal,
@@ -146,42 +162,51 @@ export function transformOrder(order: APIOrder): UIOrder {
 
   // 2. Changes proposed (awaiting buyer)
   if (order.status === 'pending_customer_approval') {
-    messages.push({ id: `changes-${order.id}`, type: 'shipping_notification', timestamp: time, items, subtotal, shippingFee: deliveryFee || undefined, total: grandTotal });
+    messages.push({ id: `changes-${order.id}`, type: 'shipping_notification', timestamp: dateTimeLabel(at.changes), at: at.changes, side: 'shop', items, subtotal, shippingFee: deliveryFee || undefined, total: grandTotal });
   }
 
   // 3. Vendor accepted
   if (ACCEPTED.includes(order.status)) {
-    messages.push({ id: `accepted-${order.id}`, type: 'accepted', timestamp: time, total: grandTotal });
+    messages.push({ id: `accepted-${order.id}`, type: 'accepted', timestamp: dateTimeLabel(at.accepted), at: at.accepted, side: 'shop', total: grandTotal });
   }
 
   // 4. Delivery fee set
   if (deliveryFee > 0 && ACCEPTED.includes(order.status)) {
-    messages.push({ id: `shipping-${order.id}`, type: 'shipping_notification', timestamp: time, shippingFee: deliveryFee, subtotal, total: grandTotal });
+    messages.push({ id: `shipping-${order.id}`, type: 'shipping_notification', timestamp: dateTimeLabel(at.feeQuoted), at: at.feeQuoted, side: 'shop', shippingFee: deliveryFee, subtotal, total: grandTotal });
   }
 
   // 5. Payment received
-  if (PAID.includes(order.status)) {
-    messages.push({ id: `payment-${order.id}`, type: 'payment_success', timestamp: time, total: grandTotal });
+  if (PAID.includes(order.status) || (order.status === 'disputed' && order.paid_at)) {
+    messages.push({ id: `payment-${order.id}`, type: 'payment_success', timestamp: dateTimeLabel(at.paid), at: at.paid, side: 'system', total: grandTotal });
   }
 
   // 6. Shipped
-  if (SHIPPED.includes(order.status)) {
-    messages.push({ id: `shipped-${order.id}`, type: 'shipped', timestamp: time });
+  if (SHIPPED.includes(order.status) || (order.status === 'disputed' && order.shipped_at)) {
+    messages.push({ id: `shipped-${order.id}`, type: 'shipped', timestamp: dateTimeLabel(at.shipped), at: at.shipped, side: 'shop' });
   }
 
   // 7. Delivered
-  if (DELIVERED.includes(order.status)) {
-    messages.push({ id: `delivered-${order.id}`, type: 'delivered', timestamp: time });
+  if (DELIVERED.includes(order.status) || (order.status === 'disputed' && order.delivered_at)) {
+    messages.push({ id: `delivered-${order.id}`, type: 'delivered', timestamp: dateTimeLabel(at.delivered), at: at.delivered, side: 'system' });
   }
 
-  // 8. Declined
+  // 8. Cancelled: who did it, why, and the refund when it was paid.
   if (order.status === 'cancelled') {
-    messages.push({ id: `declined-${order.id}`, type: 'declined', timestamp: time, reason: extra.rejection_reason || 'Order declined' });
+    const story = cancelStory(order, 'vendor', order.vendor_name || 'Your shop', buyerName);
+    messages.push({
+      id: `declined-${order.id}`,
+      type: 'declined',
+      timestamp: dateTimeLabel(at.cancelled),
+      at: at.cancelled,
+      side: story.side === 'customer' ? 'buyer' : story.side === 'vendor' ? 'shop' : 'system',
+      title: story.title,
+      lines: story.lines,
+    });
   }
 
   // 9. Disputed
   if (order.status === 'disputed') {
-    messages.push({ id: `disputed-${order.id}`, type: 'disputed', timestamp: time, reason: 'On hold while ShopSafeNG reviews this order. We will contact you in Help & support if we need anything.' });
+    messages.push({ id: `disputed-${order.id}`, type: 'disputed', timestamp: dateTimeLabel(at.disputed), at: at.disputed, side: 'system', reason: 'On hold while ShopSafeNG reviews this order. We will contact you in Help & support if we need anything.' });
   }
 
   const firstItem = order.items[0];
@@ -205,9 +230,9 @@ export function transformOrder(order: APIOrder): UIOrder {
     messages,
     shippingType: order.shipping_type ?? null,
     address: order.shipping_address ?? undefined,
-    mapUrl: order.shipping_lat && order.shipping_lng
-      ? `https://www.google.com/maps/search/?api=1&query=${order.shipping_lat},${order.shipping_lng}`
-      : undefined,
+    cancelRequest: order.workflow?.cancel_request ?? null,
+    cancelReasons: order.workflow?.cancel_reasons ?? [],
+    disputeUntil: order.dispute_until ?? null,
     pricing: order.pricing ?? null,
   };
 }

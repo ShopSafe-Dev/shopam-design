@@ -14,10 +14,6 @@ export const staffApi = {
 }, query?: Query): Promise<void> =>
     (await apiClient.post<void>(`/staff/create-staff/`, body, { params: query })).data,
 
-  /** POST /staff/dispute/create/{order_id}/ - Step 9: Customer Raises a Dispute */
-  disputeCreateCreate: async (orderId: string, body: S.RaiseDisputeRequestRequest, query?: Query): Promise<S.Detail> =>
-    (await apiClient.post<S.Detail>(`/staff/dispute/create/${enc(orderId)}/`, body, { params: query })).data,
-
   /** PATCH /staff/disputes/{dispute_id}/resolve/ - Step 10: Admin Resolves the Dispute */
   disputesResolvePartialUpdate: async (disputeId: string, body?: Record<string, unknown>, query?: Query): Promise<S.Dispute> =>
     (await apiClient.patch<S.Dispute>(`/staff/disputes/${enc(disputeId)}/resolve/`, body, { params: query })).data,

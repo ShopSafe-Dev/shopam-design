@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { ArrowRight, Heart, Star } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { trendingProducts } from './data';
 
 export default function ProductsShowcase() {
@@ -14,10 +14,10 @@ export default function ProductsShowcase() {
         <div className="mb-8 flex items-end justify-between gap-4 sm:mb-10">
           <div>
             <h2 className="text-3xl font-black tracking-tight text-ink sm:text-4xl lg:text-5xl">
-              Popular Products
+              What you can find
             </h2>
             <p className="mt-2 text-sm text-slate-500 sm:text-base">
-              Discover what&apos;s <strong className="font-semibold text-slate-800">trending</strong> on ShopSafeNG
+              Tap a picture to see <strong className="font-semibold text-slate-800">real listings</strong> from shops on ShopSafeNG
             </p>
           </div>
 
@@ -54,33 +54,14 @@ export default function ProductsShowcase() {
                       e.currentTarget.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="150" height="150"%3E%3Crect fill="%23f3f4f6" width="150" height="150"/%3E%3C/svg%3E';
                     }}
                   />
-                  {product.discount && (
-                    <span className="absolute left-1 top-1 sm:left-2 sm:top-2 rounded bg-[#FA3728] px-1 py-0.5 text-[8px] sm:text-[10px] font-bold text-white">
-                      -{product.discount}%
-                    </span>
-                  )}
-                  <div className="absolute bottom-1 right-1 sm:bottom-2 sm:right-2 flex items-center gap-0.5 rounded-full bg-white/95 px-1 sm:px-1.5 py-0.5 text-[8px] sm:text-[10px] font-semibold backdrop-blur-sm shadow-2xs">
-                    <Star size={9} className="fill-[#D4AF37] text-[#D4AF37]" />
-                    {product.rating}
-                  </div>
                 </div>
 
                 <div className="p-1.5 sm:p-3">
-                  <p className="mb-0.5 truncate text-[8px] sm:text-[10px] text-slate-600">{product.vendor}</p>
-                  <h3 className="mb-0.5 line-clamp-2 text-[10px] sm:text-xs lg:text-sm font-semibold leading-tight text-ink">
+                  <p className="mb-0.5 truncate text-[8px] sm:text-[10px] text-slate-600">{product.category}</p>
+                  <h3 className="line-clamp-2 text-[10px] sm:text-xs lg:text-sm font-semibold leading-tight text-ink">
                     {product.name}
                   </h3>
-                  <div className="mb-0.5 flex flex-wrap items-baseline gap-1">
-                    <p className="text-xs sm:text-sm lg:text-base font-bold text-[#FA3728]">
-                      ₦{product.price.toLocaleString()}
-                    </p>
-                    {product.originalPrice && (
-                      <p className="text-[8px] sm:text-[10px] text-slate-500 line-through">
-                        ₦{product.originalPrice.toLocaleString()}
-                      </p>
-                    )}
-                  </div>
-                  <p className="text-[8px] sm:text-[10px] text-slate-500">({product.reviews})</p>
+                  <p className="mt-1 text-[9px] sm:text-[11px] font-semibold text-[#FA3728]">See shops selling this</p>
                 </div>
               </Link>
             </motion.div>

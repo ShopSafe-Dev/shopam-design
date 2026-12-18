@@ -85,3 +85,14 @@ export function formatVendorName(input?: string | null): string {
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+/**
+ * Price the buyer pays for an amount on a product: adds VAT when the vendor's price excludes it.
+ * The rate comes from the backend (product.vat_rate), so the cart, checkout and product pages agree.
+ */
+export function withVat(amount: number, p: { tax_inclusive?: boolean | null; vat_rate?: string | number | null }): number {
+  if (!Number.isFinite(amount) || p.tax_inclusive) return amount;
+  const rate = Number(p.vat_rate ?? 0);
+  if (!rate) return amount;
+  return Math.round(amount * (1 + rate) * 100) / 100;
+}

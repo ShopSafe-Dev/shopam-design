@@ -11,10 +11,12 @@ import {
   Receipt,
   Settings,
   Store,
-  Scale, Bookmark } from 'lucide-react';
+  Scale, Bookmark, ShoppingBag } from 'lucide-react';
 import { apiClient, authService } from '@/lib/api';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import type { UserProfile } from '@/lib/api';
+import GetSetUp from '@/app/components/onboarding/GetSetUp';
+import ProfilePhoto from '@/app/components/profile/ProfilePhoto';
 import AppBar from '@/app/components/ui/AppBar';
 import BottomNav from '@/app/components/BottomNav';
 
@@ -94,13 +96,26 @@ export default function ProfilePage() {
   useLiveRefresh(loadStats, { enabled: ready, topics: ['following', 'order'], interval: 60_000 });
 
   useEffect(() => {
-    const current = authService.getCurrentUser();
-    if (!current) {
-      window.location.href = '/auth/signin';
-      return;
+    let active = true;
+    const cached = authService.getCurrentUser();
+    if (cached) {
+      setUser(cached);
+      setReady(true);
     }
-    setUser(current);
-    setReady(true);
+    // Fresh copy from the server (the photo link is signed and expires). In a new tab
+    // there is no cached user yet, so wait for the session to restore before deciding.
+    void authService.ensureUser({ force: true }).then((u) => {
+      if (!active) return;
+      if (!u) {
+        window.location.href = '/auth/signin?redirect=' + encodeURIComponent('/profile');
+        return;
+      }
+      setUser(u);
+      setReady(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (!ready || !user) {
@@ -138,15 +153,15 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-6">
         {/* Identity */}
         <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#FA3728] text-xl font-bold text-white">
-            {initialsOf(user)}
-          </span>
+          <ProfilePhoto user={user} initials={initialsOf(user)} onChange={setUser} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-bold text-ink">{name}</h1>
             <p className="truncate text-sm text-slate-600">{user.email}</p>
             {user.phone && <p className="truncate text-xs text-slate-500">{user.phone}</p>}
           </div>
         </div>
+
+        <GetSetUp role="customer" />
 
         {/* Stats */}
         <div className="grid grid-cols-2 gap-3">
@@ -162,6 +177,7 @@ export default function ProfilePage() {
         <section className="space-y-2">
           <h2 className="px-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">Account</h2>
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+            <MenuRow icon={ShoppingBag} title="My orders" subtitle="Track, pay for and manage your orders" href="/chats" />
             <MenuRow icon={Settings} title="Settings" subtitle="Profile, password and notifications" href="/profile/settings" />
             <MenuRow icon={Bookmark} title="Saved" subtitle="Products and posts you saved" href="/saved" />
             <MenuRow icon={Receipt} title="Payment history" subtitle="Receipts for your orders" href="/profile/payments" />

@@ -171,7 +171,7 @@ export default function ProductsPage() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search name or category"
+              aria-label="Search your products" placeholder="Search name or category"
               className="w-full rounded-full border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm text-ink outline-none transition-colors placeholder:text-slate-400 focus:border-ink"
             />
           </div>

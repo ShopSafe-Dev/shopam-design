@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Bell, FileText, Home, LogOut, Megaphone, Percent, ShieldAlert, MessageCircle, Scale, ShieldCheck, User, UserCog, Wallet } from 'lucide-react';
+import { Bell, FileText, Home, LogOut, Megaphone, Percent, ShieldAlert, MessageCircle, Scale, ShieldCheck, User, UserCog, Undo2, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { authService } from '@/lib/api';
 import { staffApi } from '@/lib/api/endpoints/staff';
@@ -15,6 +15,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/staff-panel/tickets', label: 'Tickets', icon: MessageCircle },
   { href: '/staff-panel/disputes', label: 'Disputes', icon: Scale },
   { href: '/staff-panel/moderation', label: 'Orders & accounts', icon: UserCog },
+  { href: '/staff-panel/refunds', label: 'Refunds', icon: Undo2 },
   { href: '/staff-panel/payouts', label: 'Finance', icon: Wallet },
   { href: '/staff-panel/reviews', label: 'Reviews', icon: FileText },
   { href: '/staff-panel/trust', label: 'Trust & safety', icon: ShieldAlert },
@@ -30,6 +31,13 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [gate, setGate] = useState<Gate>('checking');
   const ran = useRef(false);
+  const tabsRef = useRef<HTMLElement>(null);
+
+  // Phones: keep the open section's tab in view.
+  useEffect(() => {
+    const el = tabsRef.current?.querySelector<HTMLElement>('[data-active="true"]');
+    el?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [pathname, gate]);
 
   useEffect(() => {
     if (ran.current) return;
@@ -106,11 +114,14 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
             <LogOut size={18} />
           </button>
         </div>
-        <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-2">
+        {/* Scrolls sideways: the fade on the right shows there is more, and the open tab is scrolled into view. */}
+        <div className="relative">
+        <nav ref={tabsRef} aria-label="Staff sections" className="no-scrollbar flex gap-1 overflow-x-auto px-3 pb-2 pr-10">
           {NAV.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
+              data-active={isActive(href) ? 'true' : undefined}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
                 isActive(href) ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'
               }`}
@@ -119,6 +130,8 @@ export default function StaffLayout({ children }: { children: React.ReactNode })
             </Link>
           ))}
         </nav>
+        <span className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-white to-transparent" aria-hidden="true" />
+        </div>
       </header>
 
       <main className="md:pl-60">

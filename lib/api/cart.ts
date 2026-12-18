@@ -1,6 +1,5 @@
 import apiClient, { API_ENDPOINTS } from './config';
 import { authService } from './auth';
-import { DEV_AUTH_BYPASS } from '../devAuth';
 import type {
   Cart,
   CartItem,
@@ -11,6 +10,14 @@ import type {
   AddToCartRequest,
   UpdateCartItemRequest,
 } from './types';
+import { withVat } from '../format';
+
+/** Window event fired whenever the cart changes (header badge, cart page). One name app-wide. */
+export const CART_UPDATED = 'shopsafe:cart-updated';
+
+export function notifyCartUpdated(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CART_UPDATED));
+}
 
 /**
  * Auth-aware cart.
@@ -30,9 +37,10 @@ type GuestLine = { product: Product; quantity: number; variant?: ProductVariant 
 const lineKey = (l: { product: Product; variant?: ProductVariant | null; addons?: AddOn[] }) =>
   [l.product.id, l.variant?.id ?? '', (l.addons ?? []).map((a) => a.id).sort().join(',')].join('|');
 
+// Same as the server cart: VAT added when the vendor's price excludes it.
 const unitPrice = (l: GuestLine) =>
-  (l.variant?.price_override != null ? parseFloat(l.variant.price_override) : parseFloat(l.product.price) || 0) +
-  (l.addons ?? []).reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0);
+  withVat(l.variant?.price_override != null ? parseFloat(l.variant.price_override) : parseFloat(l.product.price) || 0, l.product) +
+  (l.addons ?? []).reduce((sum, a) => sum + withVat(parseFloat(a.price) || 0, { tax_inclusive: a.tax_inclusive, vat_rate: l.product.vat_rate }), 0);
 
 const isBrowser = () => typeof window !== 'undefined';
 const isAuthed = () => {
@@ -48,7 +56,7 @@ const isAuthed = () => {
  * cookie, so we keep using the local cart even though `isAuthenticated()` is
  * forced true for the route guards.
  */
-const serverCartEnabled = () => isAuthed() && !DEV_AUTH_BYPASS;
+const serverCartEnabled = () => isAuthed();
 
 function readGuest(): GuestLine[] {
   if (!isBrowser()) return [];
@@ -65,8 +73,7 @@ function readGuest(): GuestLine[] {
 function writeGuest(lines: GuestLine[]) {
   if (!isBrowser()) return;
   localStorage.setItem(GUEST_CART_KEY, JSON.stringify(lines));
-  window.dispatchEvent(new Event('shopsafe:cart-updated'));
-  window.dispatchEvent(new Event('shopam:cart-updated'));
+  notifyCartUpdated();
 }
 
 function buildGuestItem(line: GuestLine): CartItem {
@@ -184,6 +191,7 @@ export const cartService = {
       variant_id: variantId,
       addon_ids: data.addon_ids ?? [],
     });
+    notifyCartUpdated(); // header badge
     return response.data;
   },
 
@@ -207,6 +215,7 @@ export const cartService = {
       API_ENDPOINTS.CART.ITEM_DETAIL(id),
       data
     );
+    notifyCartUpdated();
     return response.data;
   },
 
@@ -217,6 +226,7 @@ export const cartService = {
       return;
     }
     await apiClient.delete(API_ENDPOINTS.CART.ITEM_DETAIL(id));
+    notifyCartUpdated();
   },
 
   async clearCart(): Promise<void> {
@@ -225,6 +235,7 @@ export const cartService = {
       return;
     }
     await apiClient.delete(API_ENDPOINTS.CART.CLEAR);
+    notifyCartUpdated();
   },
 
   async getCartItemCount(): Promise<number> {

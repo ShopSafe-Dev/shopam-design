@@ -12,10 +12,13 @@ import ShopSafeLogo from './ui/ShopSafeLogo';
 import UnreadBadge from './chat/UnreadBadge';
 import { useUnreadTotal } from '@/lib/chat/hooks';
 import { useMode } from '@/lib/auth/useMode';
+import { HeaderSearch, HeaderSearchButton } from './search/HeaderSearch';
+import { CART_UPDATED } from '@/lib/api/cart';
 
+// Same names and order as the phone bottom bar (BottomNav): Feed, Products, Vendors.
 const TABS = [
+  { href: '/feed', label: 'Feed' },
   { href: '/explore', label: 'Products' },
-  { href: '/feed', label: 'Feeds' },
   { href: '/vendors', label: 'Vendors' },
 ];
 
@@ -45,8 +48,8 @@ function ChatLink() {
   return (
     <Link
       href={href}
-      aria-label={unread > 0 ? `Messages, ${unread} unread` : 'Messages'}
-      className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100"
+      aria-label={unread > 0 ? `Orders and chats, ${unread} unread` : 'Orders and chats'}
+      className="relative hidden h-9 w-9 shrink-0 md:flex items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100"
     >
       <MessageCircle size={19} />
       <UnreadBadge count={unread} className="absolute -right-0.5 -top-0.5" />
@@ -61,6 +64,7 @@ function ChatLink() {
  */
 export default function AppHeader() {
   const pathname = usePathname();
+  const { mode } = useMode();
   const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
@@ -74,17 +78,15 @@ export default function AppHeader() {
       }
     };
     refresh();
-    window.addEventListener('shopsafe:cart-updated', refresh);
-    window.addEventListener('shopam:cart-updated', refresh);
+    window.addEventListener(CART_UPDATED, refresh);
     return () => {
       active = false;
-      window.removeEventListener('shopsafe:cart-updated', refresh);
-      window.removeEventListener('shopam:cart-updated', refresh);
+      window.removeEventListener(CART_UPDATED, refresh);
     };
   }, []);
 
   const renderTabs = (className: string) => (
-    <nav className={`items-center justify-center gap-8 ${className}`}>
+    <nav className={`items-center justify-center gap-6 lg:gap-8 ${className}`}>
       {TABS.map((tab) => {
         const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
         return (
@@ -105,18 +107,24 @@ export default function AppHeader() {
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center" aria-label="ShopSafeNG home">
+        {/* Signed in: the logo goes to the feed (home of the app). Guests: the landing page. */}
+        <Link href={mode ? '/feed' : '/'} className="flex shrink-0 items-center" aria-label="ShopSafeNG home">
           <ShopSafeLogo height={30} className="sm:h-8" />
         </Link>
 
-        {/* Desktop nav links (centered) */}
-        {renderTabs('hidden flex-1 md:flex')}
+        {/* Desktop nav links */}
+        {renderTabs('hidden md:flex')}
+
+        {/* Desktop search: every page */}
+        <HeaderSearch className="hidden min-w-0 flex-1 md:block md:max-w-md lg:max-w-lg" />
 
         {/* Actions */}
         <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <HeaderSearchButton className="md:hidden" />
           <CartLink count={cartCount} />
           <ChatLink />
-          <NotificationsBell />
+          {/* Guests have no notifications; the bell only shows when signed in. */}
+          {mode && <NotificationsBell />}
           <ProfileButton />
         </div>
       </div>

@@ -25,7 +25,11 @@ export default function SavedPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!authService.getCurrentUser()) router.replace(`/auth/signin?redirect=${encodeURIComponent('/saved')}`);
+    if (authService.getCurrentUser()) return;
+    // New tab: restore the session before deciding.
+    void authService.ensureUser().then((u) => {
+      if (!u) router.replace(`/auth/signin?redirect=${encodeURIComponent('/saved')}`);
+    });
   }, [router]);
 
   const load = useCallback(async (kind: SavedKind, p: number) => {

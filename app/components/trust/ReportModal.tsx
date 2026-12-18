@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Flag, Loader2, X } from 'lucide-react';
 import { REPORT_REASONS, trustApi, type ReportTarget } from '@/lib/api/trust';
 
-const NOUN: Record<ReportTarget, string> = { post: 'post', product: 'product', shop: 'shop', user: 'person' };
+const NOUN: Record<ReportTarget, string> = { post: 'post', product: 'product', shop: 'shop', user: 'person', story: 'story' };
 
 /** "Report this …" form. Sends to Staff > Trust & safety. The reported side never sees who reported. */
 export default function ReportModal({

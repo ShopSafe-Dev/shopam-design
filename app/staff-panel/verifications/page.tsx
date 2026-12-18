@@ -13,7 +13,7 @@ const TYPES: VType[] = ['all', 'cac', 'tin', 'address', 'bank'];
 
 const FIELDS: [keyof S.VendorVerification, string][] = [
   ['cac_number', 'CAC number'],
-  ['tin_number', 'TIN number'],
+  ['tin_number', 'Tax ID'],
   ['address', 'Address'],
   ['bank_account', 'Bank account'],
   ['bank_code', 'Bank code'],
@@ -102,7 +102,7 @@ export default function VerificationsPage() {
 
   return (
     <>
-      <PageHeader title="Vendor verifications" subtitle={view === 'pending' ? 'Pending CAC, TIN, address and bank submissions' : 'Approved verifications. Revoking gives the vendor 30 days to re-verify.'} />
+      <PageHeader title="Vendor verifications" subtitle={view === 'pending' ? 'Pending CAC, Tax ID, address and bank submissions' : 'Approved verifications. Revoking gives the vendor 30 days to re-verify.'} />
 
       <div className="mb-3 flex gap-2">
         {(['pending', 'verified'] as const).map((t) => (

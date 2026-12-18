@@ -139,11 +139,4 @@ export const categoriesService = {
     }
   },
 
-  /** Get a single taxonomy node by UUID */
-  async getCategory(id: string): Promise<Category> {
-    const response = await apiClient.get<Category>(
-      API_ENDPOINTS.CATEGORIES.DETAIL(id)
-    );
-    return response.data;
-  },
 };

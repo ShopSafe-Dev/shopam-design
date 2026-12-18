@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, X, Truck, CheckCircle2, ShoppingBag } from 'lucide-react';
 import { money, SUGGESTED_SHIPPING_FEE } from '@/lib/order-steps';
+import { dateTimeLabel, dayLabel, timeLabel } from '@/app/components/chat/time';
 import type { UIOrder, ConversationMessage } from './order-transform';
 import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
 
@@ -15,13 +16,18 @@ interface OrderConversationProps {
   onStartDelivery: (orderId: string) => void;
   onConfirmHandover: (orderId: string, code: string) => void;
   onAccept: (orderId: string) => void;
-  onModify: (orderId: string) => void;
   onPickupDecision: (orderId: string, action: 'agree' | 'decline', note: string) => void;
   onReject: (orderId: string) => void;
   onSetShippingFee: (orderId: string, fee: number) => void;
-  /** @deprecated Vendors no longer resolve disputes; ShopSafeNG staff decide. Kept so callers still compile. */
-  onResolveDispute?: (orderId: string, resolution: string) => void;
+  /** Cancel after accepting: unpaid = cancelled at once; paid (not shipped) = the buyer is asked. */
+  onCancel: (orderId: string) => void;
+  /** Success message from the last action (e.g. "Request sent ..."). */
+  notice?: string;
+  onNoticeChange?: (value: string) => void;
 }
+
+/** Statuses where the shop may still cancel (after accepting, before shipping). */
+const VENDOR_CANCEL = ['pending_customer_approval', 'awaiting_shipping_details', 'shipping_set', 'pickup_requested', 'fee_quoted', 'awaiting_payment', 'paid'];
 
 
 function EventChip({ tone, label }: { tone: 'emerald' | 'blue' | 'gray' | 'amber'; label: string }) {
@@ -34,6 +40,32 @@ function EventChip({ tone, label }: { tone: 'emerald' | 'blue' | 'gray' | 'amber
   return (
     <div className="flex justify-center">
       <span className={`rounded-full px-3 py-1 text-[11px] font-semibold ${styles}`}>{label}</span>
+    </div>
+  );
+}
+
+/** Places a step like a chat message: the buyer's on the left (with their avatar), this shop's on the right. */
+function Row({
+  msg,
+  avatar,
+  avatarColor,
+  children,
+}: {
+  msg: ConversationMessage;
+  avatar: string;
+  avatarColor: string;
+  children: React.ReactNode;
+}) {
+  const side = msg.side ?? 'system';
+  const align = side === 'buyer' ? 'justify-start' : side === 'shop' ? 'justify-end' : 'justify-center';
+  return (
+    <div className={`flex items-end gap-2 ${align}`}>
+      {side === 'buyer' && (
+        <div className={`mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${avatarColor} text-[11px] font-bold text-white`} aria-hidden="true">
+          {avatar}
+        </div>
+      )}
+      <div className={`w-full ${side === 'system' ? 'max-w-sm' : 'max-w-[85%] sm:max-w-md'}`}>{children}</div>
     </div>
   );
 }
@@ -74,10 +106,12 @@ export default function OrderConversation({
   onStartDelivery,
   onConfirmHandover,
   onAccept,
-  onModify,
   onPickupDecision,
   onReject,
   onSetShippingFee,
+  onCancel,
+  notice,
+  onNoticeChange,
 }: OrderConversationProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [fee, setFee] = useState(SUGGESTED_SHIPPING_FEE);
@@ -90,6 +124,118 @@ export default function OrderConversation({
   const [pickupNote, setPickupNote] = useState('');
   const [confirmShip, setConfirmShip] = useState(false);
   const status = order.apiStatus;
+  // "Today", "Yesterday", "12 Dec" above the first step of each day.
+  const dayBreaks = useMemo(() => {
+    let prev = '';
+    let prevTs = 0;
+    return order.messages.map((m) => {
+      if (!m.at) return '';
+      const ts = Date.parse(m.at);
+      const label = dayLabel(m.at);
+      // Only move forward in time, so a step with an odd time never repeats an earlier day.
+      if (label === prev || ts < prevTs) return '';
+      prev = label;
+      prevTs = ts;
+      return label;
+    });
+  }, [order.messages]);
+
+  /** One step of the order, placed like a chat message (buyer left, this shop right, ShopSafeNG middle). */
+  const renderMsg = (msg: ConversationMessage) => {
+            if (msg.type === 'text') {
+              const isSelf = !msg.fromBuyer;
+              return (
+                <div key={msg.id} className={`flex items-end gap-2 ${isSelf ? 'justify-end' : 'justify-start'}`}>
+                  {!isSelf && (
+                    <div className={`mb-1 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full ${order.avatarColor} text-xs font-bold text-white`}>
+                      {order.avatar}
+                    </div>
+                  )}
+                  <div className={`max-w-[72%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm sm:max-w-[60%] ${isSelf ? 'rounded-br-sm bg-ink text-white' : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-700'}`}>
+                    {msg.content}
+                    {msg.timestamp && <p className={`mt-1 text-right text-[10px] ${isSelf ? 'text-white/60' : 'text-slate-500'}`}>{msg.timestamp}</p>}
+                  </div>
+                </div>
+              );
+            }
+
+            if (msg.type === 'order_card') {
+              return (
+                <Row key={msg.id} msg={msg} avatar={order.avatar} avatarColor={order.avatarColor}>
+                  <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                    <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
+                      <span className="text-[13px] font-bold text-ink">Order request</span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">New</span>
+                    </div>
+                    <ItemRows items={msg.items} />
+                    <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
+                      <div className="flex justify-between text-xs text-slate-600"><span>Subtotal</span><span className="font-medium text-slate-700">{money(msg.subtotal ?? 0)}</span></div>
+                      {order.pricing && order.pricing.lines.length > 0 && (
+                        <OrderDiscounts orderId={order.id} pricing={order.pricing} viewer="vendor" />
+                      )}
+                      {msg.shippingFee !== undefined && (
+                        <div className="flex justify-between text-xs text-slate-600"><span>Delivery fee</span><span className="font-medium text-slate-700">{money(msg.shippingFee)}</span></div>
+                      )}
+                      <div className="flex justify-between pt-0.5 text-sm font-bold text-ink"><span>Total</span><span>{money(msg.total ?? 0)}</span></div>
+                    </div>
+                    {msg.at && <p className="mt-2 text-right text-[10px] text-slate-500">{timeLabel(msg.at)}</p>}
+                  </div>
+                </Row>
+              );
+            }
+
+            if (msg.type === 'shipping_notification') {
+              return (
+                <Row key={msg.id} msg={msg} avatar={order.avatar} avatarColor={order.avatarColor}>
+                  <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                    <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-blue-500"><Truck size={14} /></span>
+                      <span className="text-[13px] font-bold text-ink">Delivery fee set</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-xs text-slate-600"><span>Delivery fee</span><span className="font-medium text-slate-700">{money(msg.shippingFee ?? 0)}</span></div>
+                      <div className="flex justify-between text-sm font-bold text-ink"><span>New total</span><span>{money(msg.total ?? 0)}</span></div>
+                    </div>
+                    {msg.at && <p className="mt-2 text-right text-[10px] text-slate-500">{timeLabel(msg.at)}</p>}
+                  </div>
+                </Row>
+              );
+            }
+
+            const at = (label: string) => (msg.at ? `${label} · ${timeLabel(msg.at)}` : label);
+            if (msg.type === 'accepted') return <EventChip key={msg.id} tone="emerald" label={at('Order accepted')} />;
+            if (msg.type === 'payment_success') return <EventChip key={msg.id} tone="emerald" label={at('Payment received')} />;
+            if (msg.type === 'shipped') return <EventChip key={msg.id} tone="blue" label={at('Order shipped')} />;
+            if (msg.type === 'delivered') return <EventChip key={msg.id} tone="emerald" label={at('Delivered')} />;
+
+            if (msg.type === 'declined') {
+              return (
+                <Row key={msg.id} msg={msg} avatar={order.avatar} avatarColor={order.avatarColor}>
+                  <div className="w-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                    <div className="mb-1 flex items-center gap-2 text-[13px] font-bold text-ink"><X size={14} className="text-red-500" /> {msg.title || 'Order cancelled'}</div>
+                    {(msg.lines ?? []).map((line, i) => (
+                      <p key={i} className="mt-1 text-xs text-slate-600">{line}</p>
+                    ))}
+                    {msg.at && <p className="mt-2 text-right text-[10px] text-slate-500">{timeLabel(msg.at)}</p>}
+                  </div>
+                </Row>
+              );
+            }
+
+            if (msg.type === 'disputed') {
+              return (
+                <Row key={msg.id} msg={msg} avatar={order.avatar} avatarColor={order.avatarColor}>
+                  <div className="w-full rounded-2xl border border-amber-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                    <div className="mb-1 flex items-center gap-2 text-[13px] font-bold text-ink"><X size={14} className="text-amber-500" /> On hold for review</div>
+                    <p className="text-xs text-slate-600">{msg.reason}</p>
+                    {msg.at && <p className="mt-2 text-right text-[10px] text-slate-500">{timeLabel(msg.at)}</p>}
+                  </div>
+                </Row>
+              );
+            }
+
+            return null;
+  };
 
   return (
     // Phones: a full-screen view over the dashboard header and bottom bar (it has its own back button), so the
@@ -97,7 +243,7 @@ export default function OrderConversation({
     <div className="fixed inset-0 z-50 flex flex-col bg-canvas md:static md:z-auto md:h-[calc(100dvh-9.25rem)] md:overflow-hidden md:rounded-2xl md:border md:border-slate-200/80">
       {/* Header */}
       <div className="flex flex-shrink-0 items-center gap-3 border-b border-slate-200/70 bg-white px-4 py-3 shadow-sm">
-        <button onClick={onBack} className="-ml-1 p-1 text-slate-600">
+        <button onClick={onBack} aria-label="Back to orders" className="-ml-1 p-1 text-slate-600">
           <ArrowLeft size={22} strokeWidth={2} />
         </button>
         <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${order.avatarColor} font-bold text-white`}>
@@ -122,98 +268,32 @@ export default function OrderConversation({
         </div>
       )}
 
+      {notice && (
+        <div className="flex flex-shrink-0 items-center justify-between border-b border-emerald-100 bg-emerald-50 px-4 py-2.5">
+          <span className="text-sm text-emerald-700">{notice}</span>
+          <button onClick={() => onNoticeChange?.('')} aria-label="Dismiss" className="ml-3 text-lg font-bold leading-none text-emerald-500 hover:text-emerald-700">×</button>
+        </div>
+      )}
+
       {/* Timeline */}
       <div className="flex-1 overflow-y-auto px-3 py-5 sm:px-4">
         <div className="mx-auto flex max-w-3xl flex-col gap-3">
-          {order.messages.map((msg) => {
-            if (msg.type === 'text') {
-              const isSelf = !msg.fromBuyer;
-              return (
-                <div key={msg.id} className={`flex items-end gap-2 ${isSelf ? 'justify-end' : 'justify-start'}`}>
-                  {!isSelf && (
-                    <div className={`mb-1 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full ${order.avatarColor} text-xs font-bold text-white`}>
-                      {order.avatar}
-                    </div>
-                  )}
-                  <div className={`max-w-[72%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm sm:max-w-[60%] ${isSelf ? 'rounded-br-sm bg-ink text-white' : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-700'}`}>
-                    {msg.content}
-                    <p className={`mt-1 text-right text-[10px] ${isSelf ? 'text-white/60' : 'text-slate-500'}`}>{msg.timestamp}</p>
+          {order.messages.map((msg, i) => {
+            const day = dayBreaks[i];
+            const node = renderMsg(msg);
+            if (!node) return null;
+            return (
+              <Fragment key={msg.id}>
+                {day && (
+                  <div className="my-1 flex justify-center">
+                    <span className="rounded-full bg-slate-200/70 px-3 py-0.5 text-[11px] font-semibold text-slate-600">{day}</span>
                   </div>
-                </div>
-              );
-            }
-
-            if (msg.type === 'order_card') {
-              return (
-                <div key={msg.id} className="flex justify-center">
-                  <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                    <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
-                      <span className="text-[13px] font-bold text-ink">Order request</span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">New</span>
-                    </div>
-                    <ItemRows items={msg.items} />
-                    <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
-                      <div className="flex justify-between text-xs text-slate-600"><span>Subtotal</span><span className="font-medium text-slate-700">{money(msg.subtotal ?? 0)}</span></div>
-                      {order.pricing && order.pricing.lines.length > 0 && (
-                        <OrderDiscounts orderId={order.id} pricing={order.pricing} viewer="vendor" />
-                      )}
-                      {msg.shippingFee !== undefined && (
-                        <div className="flex justify-between text-xs text-slate-600"><span>Delivery fee</span><span className="font-medium text-slate-700">{money(msg.shippingFee)}</span></div>
-                      )}
-                      <div className="flex justify-between pt-0.5 text-sm font-bold text-ink"><span>Total</span><span>{money(msg.total ?? 0)}</span></div>
-                    </div>
-                    <p className="mt-2 text-right text-[10px] text-slate-500">{msg.timestamp}</p>
-                  </div>
-                </div>
-              );
-            }
-
-            if (msg.type === 'shipping_notification') {
-              return (
-                <div key={msg.id} className="flex justify-center">
-                  <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                    <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-blue-500"><Truck size={14} /></span>
-                      <span className="text-[13px] font-bold text-ink">Delivery fee set</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-xs text-slate-600"><span>Delivery fee</span><span className="font-medium text-slate-700">{money(msg.shippingFee ?? 0)}</span></div>
-                      <div className="flex justify-between text-sm font-bold text-ink"><span>New total</span><span>{money(msg.total ?? 0)}</span></div>
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            if (msg.type === 'accepted') return <EventChip key={msg.id} tone="emerald" label="Order accepted" />;
-            if (msg.type === 'payment_success') return <EventChip key={msg.id} tone="emerald" label="Payment received" />;
-            if (msg.type === 'shipped') return <EventChip key={msg.id} tone="blue" label="Order shipped" />;
-            if (msg.type === 'delivered') return <EventChip key={msg.id} tone="emerald" label="Delivered" />;
-
-            if (msg.type === 'declined') {
-              return (
-                <div key={msg.id} className="flex justify-center">
-                  <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-4 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                    <div className="mb-1 flex items-center justify-center gap-2 text-[13px] font-bold text-ink"><X size={14} className="text-red-500" /> Order declined</div>
-                    <p className="text-xs text-slate-600">{msg.reason}</p>
-                  </div>
-                </div>
-              );
-            }
-
-            if (msg.type === 'disputed') {
-              return (
-                <div key={msg.id} className="flex justify-center">
-                  <div className="w-full max-w-md rounded-2xl border border-amber-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                    <div className="mb-1 flex items-center gap-2 text-[13px] font-bold text-ink"><X size={14} className="text-amber-500" /> On hold for review</div>
-                    <p className="text-xs text-slate-600">{msg.reason}</p>
-                  </div>
-                </div>
-              );
-            }
-
-            return null;
+                )}
+                {node}
+              </Fragment>
+            );
           })}
+
           <div ref={messagesEndRef} />
         </div>
       </div>
@@ -245,9 +325,6 @@ export default function OrderConversation({
           {(status === 'shipping_set' || status === 'pickup_requested') && order.address && (
             <p className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
               <span className="font-semibold text-ink">Deliver to:</span> {order.address}
-              {order.mapUrl && (
-                <a href={order.mapUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#FA3728] underline">Open pin in Google Maps</a>
-              )}
             </p>
           )}
 
@@ -293,6 +370,12 @@ export default function OrderConversation({
 
           {(status === 'awaiting_payment') && (
             <p className="rounded-full bg-amber-50 py-2.5 text-center text-xs font-semibold text-amber-700">Awaiting payment from the buyer</p>
+          )}
+
+          {status === 'paid' && order.cancelRequest && (
+            <p className="mb-2 rounded-2xl bg-amber-50 px-4 py-2.5 text-center text-xs font-semibold text-amber-800">
+              You asked the buyer to cancel ({order.cancelRequest.reason}). You can also cancel it yourself below: the buyer is refunded at once.
+            </p>
           )}
 
           {status === 'paid' && !confirmShip && (
@@ -345,11 +428,25 @@ export default function OrderConversation({
           )}
 
           {status === 'cancelled' && (
-            <p className="rounded-full bg-slate-100 py-2.5 text-center text-xs font-semibold text-slate-600">This order was declined</p>
+            <p className="rounded-full bg-slate-100 py-2.5 text-center text-xs font-semibold text-slate-600">This order was cancelled</p>
           )}
 
-          {['delivered', 'completed'].includes(status) && (
-            <p className="rounded-full bg-emerald-50 py-2.5 text-center text-xs font-semibold text-emerald-700">Delivered — payout scheduled</p>
+          {VENDOR_CANCEL.includes(status) && !(status === 'paid' && confirmShip) && (
+            <button
+              onClick={() => onCancel(order.id)}
+              className="mt-2 w-full py-1.5 text-center text-xs font-semibold text-slate-500 underline-offset-2 hover:text-red-600 hover:underline"
+            >
+              {status === 'paid' ? 'Can\u2019t fulfil this order? Cancel and refund the buyer' : 'Cancel this order'}
+            </button>
+          )}
+
+          {status === 'delivered' && (
+            <p className="rounded-2xl bg-emerald-50 px-4 py-2.5 text-center text-xs font-semibold text-emerald-700">
+              Delivered. The buyer can report a problem until {order.disputeUntil ? dateTimeLabel(order.disputeUntil) : 'the 7-day window ends'}; your payout follows.
+            </p>
+          )}
+          {status === 'completed' && (
+            <p className="rounded-full bg-emerald-50 py-2.5 text-center text-xs font-semibold text-emerald-700">Completed. Payout sent or on its way</p>
           )}
         </div>
       </div>

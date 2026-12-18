@@ -5,12 +5,19 @@ import { motion } from 'framer-motion';
 import { Check, Loader2, X } from 'lucide-react';
 import { REJECTION_REASONS, type RejectionReason } from '@/lib/order-steps';
 
+/** Pick a reason and confirm. Used to decline a new order and to cancel an accepted one. */
 export default function RejectOrderModal({
   onClose,
   onConfirm,
+  title = 'Decline order',
+  subtitle = 'Let the buyer know why.',
+  confirmLabel = 'Decline order',
 }: {
   onClose: () => void;
   onConfirm: (reason: string, note?: string) => void;
+  title?: string;
+  subtitle?: string;
+  confirmLabel?: string;
 }) {
   const [reason, setReason] = useState<RejectionReason | ''>('');
   const [note, setNote] = useState('');
@@ -36,10 +43,10 @@ export default function RejectOrderModal({
       >
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-ink">Decline order</h2>
-            <p className="text-xs text-slate-600">Let the buyer know why.</p>
+            <h2 className="text-lg font-bold text-ink">{title}</h2>
+            <p className="text-xs text-slate-600">{subtitle}</p>
           </div>
-          <button onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">
+          <button onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">
             <X size={18} />
           </button>
         </div>
@@ -84,7 +91,7 @@ export default function RejectOrderModal({
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#FA3728] disabled:opacity-50"
         >
           {busy && <Loader2 size={16} className="animate-spin" />}
-          Decline order
+          {confirmLabel}
         </button>
       </motion.div>
     </motion.div>

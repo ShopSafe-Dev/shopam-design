@@ -13,6 +13,8 @@ import { useMyPosts } from '@/lib/vendor/useMyPosts';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import PostCard from '@/app/components/feed/PostCard';
 import PostComposer from './components/PostComposer';
+import MyStories from './components/MyStories';
+import GetSetUp from '../components/onboarding/GetSetUp';
 
 const LOW_STOCK = 5;
 
@@ -112,6 +114,10 @@ export default function VendorHomePage() {
         <p className="mt-0.5 text-sm text-slate-600">{summary}</p>
       </div>
 
+      <div className="max-w-2xl">
+        <GetSetUp role="vendor" />
+      </div>
+
       {shop && (
         <div className="max-w-md">
           <ShopStats
@@ -126,6 +132,7 @@ export default function VendorHomePage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         {/* Your posts */}
         <div className="order-2 space-y-5 lg:order-1">
+          <MyStories name={vendor?.name ?? ''} logo={vendor?.logo} />
           <PostComposer authorName={vendor?.name ?? ''} logo={vendor?.logo} onCreated={mine.prepend} />
 
           <div className="flex items-center justify-between">

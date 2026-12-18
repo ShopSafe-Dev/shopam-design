@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { BACKEND_API_URL } from '@/lib/api/env.server';
+import { BACKEND_API_URL, backendNotConfigured } from '@/lib/api/env.server';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -27,6 +27,7 @@ const DROP_RESPONSE_HEADERS = new Set([
 ]);
 
 async function proxy(request: NextRequest, segments: string[]): Promise<NextResponse> {
+  if (!BACKEND) return backendNotConfigured();
   const rawPath = segments.join('/');
   const path = '/staff/' + (rawPath.endsWith('/') ? rawPath : rawPath + '/');
   const search = request.nextUrl.search;
@@ -79,7 +80,9 @@ async function proxy(request: NextRequest, segments: string[]): Promise<NextResp
       }
     });
 
-    return new NextResponse(responseBody, {
+    // 204/205/304 must not carry a body, or the Response constructor throws.
+    const noBody = upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
+    return new NextResponse(noBody ? null : responseBody, {
       status: upstream.status,
       statusText: upstream.statusText,
       headers: responseHeaders,

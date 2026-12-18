@@ -232,11 +232,5 @@ for area, fns in areas.items():
 print(f"{sum(len(v) for v in areas.values())} operations, {len(SCHEMAS)} schemas, areas: {', '.join(areas)}")
 
 
-# ---------- slash-routes.ts (used by app/api/[...path]/route.ts) ----------
-slash = sorted({p for p in spec["paths"] if p.startswith("/api/") and p.endswith("/")})
-rx = ["^" + re.sub(r"\\\{[^}]+\\\}", "[^/]+", re.escape(p[:-1])) + "$" for p in slash]
-body = ",\n".join("  /" + r.replace("/", "\\/") + "/" for r in rx)
-(OUT / "slash-routes.ts").write_text(
-    HEADER + "/** /api routes that the backend only serves WITH a trailing slash. */\n"
-    "export const SLASH_ROUTES: RegExp[] = [\n" + body + ",\n];\n"
-)
+# slash-routes.ts is generated from the backend URL conf instead (the spec file went stale):
+#   python manage.py slash_routes > ../frontend/lib/api/slash-routes.ts

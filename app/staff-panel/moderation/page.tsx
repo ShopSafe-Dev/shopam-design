@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { moderationService, type AccountRow, type StaffOrder } from '@/lib/api/moderation';
+import { personalFeedApi } from '@/lib/feed/api';
 import { Badge, Card, Empty, PageHeader, Spinner, btn, errMsg, fmtDate, inputCls, naira } from '../ui';
 import AskPrivately from '../AskPrivately';
 
@@ -200,11 +201,73 @@ function Search<T>({ placeholder, initial, find, render }: { placeholder: string
   return (
     <div className="space-y-3">
       <form onSubmit={(e) => { e.preventDefault(); void run(q); }} className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className={inputCls} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={inputCls} />
         <button className={btn.dark} disabled={q.trim().length < 3}>Search</button>
       </form>
       {loading ? <Spinner /> : error ? <p className="text-sm text-red-600">{error}</p> : rows === null ? null : rows.length === 0 ? <Card><Empty text="Nothing found." /></Card> : rows.map(render)}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ hashtags */
+
+function HashtagModeration() {
+  const [tag, setTag] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [trending, setTrending] = useState<{ name: string; posts: number }[] | null>(null);
+
+  const loadTrending = () => personalFeedApi.trendingHashtags().then(setTrending).catch(() => setTrending([]));
+  useEffect(() => { void loadTrending(); }, []);
+
+  const apply = async (name: string, hidden: boolean) => {
+    if (!name.trim()) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await moderationService.setHashtagHidden(name, hidden);
+      setMsg({ ok: true, text: `#${r.name} is now ${r.is_hidden ? 'hidden' : 'visible'}.` });
+      setTag('');
+      void loadTrending();
+    } catch (e) {
+      setMsg({ ok: false, text: errMsg(e, 'No hashtag with that name.') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-3 p-4">
+      <p className="text-xs text-slate-600">
+        Hiding a hashtag removes it from trending and hashtag pages. The posts stay up; use reports to take a post down.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <input value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Hashtag" placeholder="#hashtag" className={`${inputCls} min-w-0 flex-1`} />
+        <button className={btn.danger} disabled={busy || !tag.trim()} onClick={() => apply(tag, true)}>Hide</button>
+        <button className={btn.ghost} disabled={busy || !tag.trim()} onClick={() => apply(tag, false)}>Show again</button>
+      </div>
+      {msg && <p className={`text-xs font-medium ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>}
+      {trending === null ? <Spinner /> : trending.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-xs font-semibold text-slate-500">Trending now</p>
+          <div className="flex flex-wrap gap-1.5">
+            {trending.map((t) => (
+              <span key={t.name} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-xs text-ink">
+                #{t.name} <span className="text-slate-500">{t.posts}</span>
+                <button
+                  className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-red-600 hover:bg-red-50"
+                  disabled={busy}
+                  onClick={() => apply(t.name, true)}
+                  aria-label={`Hide #${t.name}`}
+                >
+                  Hide
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -238,6 +301,10 @@ export default function ModerationPage() {
           />
         </section>
       </div>
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-bold text-ink">Hashtags</h2>
+        <HashtagModeration />
+      </section>
     </>
   );
 }

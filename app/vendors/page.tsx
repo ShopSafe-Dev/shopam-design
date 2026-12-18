@@ -9,6 +9,7 @@ import AppHeader from '../components/AppHeader';
 import SearchBar from '../components/home/SearchBar';
 import CategoryPills from '../components/home/CategoryPills';
 import VendorCard from './components/VendorCard';
+import ShopTabs from '../components/discover/ShopTabs';
 import { NEAREST_SORT, VENDOR_SORTS, matchesCategory, type VendorSort } from './data';
 import BottomNav from '../components/BottomNav';
 import LocationPanel from '../components/location/LocationPanel';
@@ -154,11 +155,12 @@ export default function VendorsPage() {
     <div className="min-h-screen bg-canvas font-sans text-ink antialiased">
       <AppHeader />
 
-      <main className="mx-auto max-w-7xl px-4 pb-24 pt-10 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 sm:pt-10 lg:px-8">
         {/* Compact heading + search */}
         <div className="mb-5 text-center">
+          <div className="mb-4"><ShopTabs active="vendors" /></div>
           <h1 className="font-bricolage text-2xl font-black tracking-tight text-ink sm:text-3xl">
-            Discover Shops
+            Discover vendors
           </h1>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
             Find and follow verified vendors from across Nigeria.

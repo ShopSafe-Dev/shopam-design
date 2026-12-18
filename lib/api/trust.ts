@@ -1,6 +1,6 @@
 import apiClient from './config';
 
-export type ReportTarget = 'post' | 'product' | 'shop' | 'user';
+export type ReportTarget = 'post' | 'product' | 'shop' | 'user' | 'story';
 
 export const REPORT_REASONS: { value: string; label: string }[] = [
   { value: 'scam', label: 'Scam or fraud' },

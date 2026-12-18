@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, User, Settings, Bell, LayoutDashboard, LogOut, LogIn, UserPlus } from 'lucide-react';
+import { X, User, Settings, Bell, LayoutDashboard, LogOut, LogIn, UserPlus, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { authService } from '@/lib/api';
@@ -135,6 +135,9 @@ export default function ProfileSidebar({ isOpen, onClose }: ProfileSidebarProps)
               {user ? (
                 <div className="overflow-hidden">
                   <Item icon={User} title="Profile" subtitle="Your account and activity" href="/profile" onClick={onClose} />
+                  {getMode(user) !== 'vendor' && (
+                    <Item icon={ShoppingBag} title="My orders" subtitle="Track, pay for and manage orders" href="/chats" onClick={onClose} />
+                  )}
                   <Item icon={Settings} title="Settings" subtitle="Profile, password and notifications" href="/profile/settings" onClick={onClose} />
                   <Item icon={Bell} title="Notifications" subtitle="Order and message updates" href="/notifications" onClick={onClose} />
                   {canSwitchMode(user) && (

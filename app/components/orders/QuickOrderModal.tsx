@@ -8,6 +8,7 @@ import type { ProductService } from '@/lib/api/types';
 import { chatApi } from '@/lib/chat/api';
 import { money } from '@/lib/order-steps';
 import { quickOrder, quickOrderError } from '@/lib/orders/quickOrder';
+import { withVat } from '@/lib/format';
 
 /**
  * Quick order: pick the option, add-ons and quantity, add a note for the vendor, then "Place order".
@@ -54,7 +55,13 @@ export default function QuickOrderModal({ productId, onClose }: { productId: str
   const unit = useMemo(() => {
     if (!product) return 0;
     const base = variant?.price_override != null ? Number(variant.price_override) : Number(product.price) || 0;
-    return base + addons.filter((a) => addonIds.includes(a.id)).reduce((s, a) => s + (Number(a.price) || 0), 0);
+    // VAT added when the vendor's price excludes it, as the cart and order do.
+    return (
+      withVat(base, product) +
+      addons
+        .filter((a) => addonIds.includes(a.id))
+        .reduce((s, a) => s + withVat(Number(a.price) || 0, { tax_inclusive: a.tax_inclusive, vat_rate: product.vat_rate }), 0)
+    );
   }, [product, variant, addons, addonIds]);
   const image = variant?.images?.[0]?.image_url || product?.images?.[0]?.image_url || '';
 

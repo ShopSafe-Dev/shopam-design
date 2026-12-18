@@ -13,6 +13,7 @@ import ConversationList from '@/app/components/chat/ConversationList';
 import UnreadBadge from '@/app/components/chat/UnreadBadge';
 import { useConversations } from '@/lib/chat/hooks';
 import { useUser } from '@/lib/auth/useUser';
+import { listStamp, shortDate } from '@/app/components/chat/time';
 
 function statusLabel(order: Order): string {
   switch (order.status) {
@@ -25,7 +26,8 @@ function statusLabel(order: Order): string {
     case 'awaiting_payment': return 'Ready to pay';
     case 'paid': return 'Payment in escrow — vendor packing';
     case 'shipped': return 'On the way — give your code at handover';
-    case 'delivered': return 'Delivered';
+    case 'delivered':
+      return order.dispute_until ? `Delivered · report a problem by ${shortDate(order.dispute_until)}` : 'Delivered';
     case 'disputed': return 'Under dispute';
     case 'completed': return 'Order complete';
     case 'cancelled': return 'Cancelled';
@@ -76,17 +78,20 @@ export default function ChatsListPage() {
     { enabled: !!isAuthenticated && !isLoading, topics: ['order'] }
   );
 
-  const activeOrders = orders.filter((o) => o.status !== 'completed' && o.status !== 'cancelled');
-  const pastOrders = orders.filter((o) => o.status === 'completed' || o.status === 'cancelled');
+  // For the buyer, a delivered order is no longer active (it can still be disputed from the order page until
+  // dispute_until). The vendor keeps it active until the dispute window ends (dashboard orders).
+  const CLOSED = ['delivered', 'completed', 'cancelled'];
+  const activeOrders = orders.filter((o) => !CLOSED.includes(o.status));
+  const pastOrders = orders.filter((o) => CLOSED.includes(o.status));
 
   return (
     <div className="min-h-screen bg-canvas pb-28 md:pb-16">
-      <AppBar title="Chats" showBack={false} />
+      <AppBar title="Orders & chats" showBack={false} />
 
       <div className="mx-auto max-w-2xl px-4 py-5 sm:px-6">
         {isAuthenticated && (
           <div role="tablist" className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-slate-200/60 p-1">
-            {([['orders', 'Orders'], ['messages', 'Messages']] as const).map(([key, label]) => (
+            {([['orders', 'My orders'], ['messages', 'Messages']] as const).map(([key, label]) => (
               <button
                 key={key}
                 role="tab"
@@ -183,9 +188,11 @@ export default function ChatsListPage() {
 function OrderRow({ order, index, unread }: { order: Order; index: number; unread: number }) {
   const initials = (order.vendor_name || '??').slice(0, 2).toUpperCase();
   const colorCls = avatarColor(order.vendor);
-  const needsAction = ['pending_customer_approval', 'awaiting_shipping_details', 'fee_quoted', 'awaiting_payment', 'delivered'].includes(
-    order.status
-  );
+  // Highlighted only when the buyer must do something to move the order on (from the server's workflow).
+  const MUST_ACT = ['approve', 'set_shipping', 'accept_fee', 'pay', 'answer_cancel'];
+  const needsAction = order.workflow
+    ? order.workflow.actions.some((a) => MUST_ACT.includes(a))
+    : ['pending_customer_approval', 'awaiting_shipping_details', 'fee_quoted', 'awaiting_payment'].includes(order.status);
   const firstItem = order.items[0];
 
   return (
@@ -203,7 +210,7 @@ function OrderRow({ order, index, unread }: { order: Order; index: number; unrea
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="truncate text-sm font-bold text-ink">{order.vendor_name}</h3>
             <span className="shrink-0 text-[11px] text-slate-500">
-              {new Date(order.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+              {listStamp(order.created_at)}
             </span>
           </div>
           <p className="mt-0.5 truncate text-[13px] text-slate-600">

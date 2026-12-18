@@ -22,4 +22,19 @@ export function listStamp(iso: string): string {
   return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
 }
 
+/** "Today, 3:04 pm", "Yesterday, 9:10 am", "Monday, 2:00 pm", "12 Dec, 4:30 pm": a step's real date and time. */
+export function dateTimeLabel(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${dayLabel(iso)}, ${timeLabel(iso)}`;
+}
+
+/** "25 Dec" (with the year when it is not this year). */
+export function shortDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
+
 export const sameDay = (a: string, b: string) => startOfDay(new Date(a)) === startOfDay(new Date(b));

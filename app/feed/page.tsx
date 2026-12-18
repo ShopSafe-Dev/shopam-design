@@ -12,6 +12,9 @@ import BottomNav from '../components/BottomNav';
 import { useLiveFeed } from '@/lib/feed/useLiveFeed';
 import { personalFeedApi, type FeedTab } from '@/lib/feed/api';
 import InterestPicker from '../components/feed/InterestPicker';
+import GetSetUp from '../components/onboarding/GetSetUp';
+import StoriesBar from '../components/stories/StoriesBar';
+import { withVat } from '@/lib/format';
 
 export default function FeedPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -28,12 +31,20 @@ export default function FeedPage() {
   const [trendingTags, setTrendingTags] = useState<{ name: string; posts: number }[]>([]);
 
   useEffect(() => {
-    const signedIn = !!authService.getCurrentUser();
-    setIsAuthenticated(signedIn);
-    setTab(signedIn ? 'foryou' : 'latest');
+    let active = true;
+    // A new tab has no cached user yet: restore the session before choosing guest or signed-in view.
+    void (async () => {
+      const user = authService.getCurrentUser() ?? (await authService.ensureUser());
+      if (!active) return;
+      setIsAuthenticated(!!user);
+      setTab(user ? 'foryou' : 'latest');
+    })();
     personalFeedApi.trendingHashtags().then(setTrendingTags).catch(() => {});
     vendorsService.getVendors({ page_size: 5 }).then((r) => setVendors(r.results)).catch(() => {});
     productsService.getProducts({ page: 1, page_size: 4, ordering: '-created_at' }).then((r) => setNewProducts(r.results)).catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // "For you" is ranked for this person on the server (social/feed.py); "Following" is newest first.
@@ -149,7 +160,9 @@ export default function FeedPage() {
 
           {/* Center — the feed timeline */}
           <div className="mx-auto w-full max-w-xl">
+            <StoriesBar signedIn={isAuthenticated} />
             {isAuthenticated && <InterestPicker onSaved={() => { setPage(1); void loadPage(1); }} />}
+            {isAuthenticated && <div className="mb-4"><GetSetUp role="customer" compact /></div>}
 
             {/* Tabs (mobile; the left rail has them on large screens) */}
             <div className={`mb-4 grid gap-1 rounded-full bg-white p-1 ring-1 ring-slate-200 lg:hidden ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
@@ -169,7 +182,7 @@ export default function FeedPage() {
                 <p className="text-sm text-slate-600">
                   <span className="font-semibold text-ink">Sign in</span> for a feed picked for you and posts from shops you follow.
                 </p>
-                <Link href="/auth/signin" className="shrink-0 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#FA3728]">
+                <Link href="/auth/signin?redirect=%2Ffeed" className="shrink-0 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#FA3728]">
                   Sign in
                 </Link>
               </div>
@@ -204,14 +217,24 @@ export default function FeedPage() {
             {!loading && !failed && posts.length === 0 && (
               <div className="mt-8 rounded-3xl border border-dashed border-slate-200 py-14 text-center">
                 <p className="text-base font-semibold text-ink">
-                  {tab === 'following' ? (signedOutFollowing ? 'Sign in to see shops you follow' : 'Nothing from shops you follow yet') : 'No posts yet'}
+                  {tab === 'following'
+                    ? signedOutFollowing
+                      ? 'Sign in to see shops you follow'
+                      : 'Nothing from shops you follow yet'
+                    : tab === 'foryou'
+                      ? 'Nothing new for you yet'
+                      : 'No posts yet'}
                 </p>
                 <p className="mt-1 text-sm text-slate-500">
                   {tab === 'following'
                     ? signedOutFollowing
                       ? 'Follow shops and hashtags to build this feed.'
                       : 'Follow shops and hashtags, and their new posts land here.'
-                    : 'Posts from vendors will show up here.'}
+                    : tab === 'foryou'
+                      ? authService.getCurrentUser()?.is_vendor
+                        ? 'Your own posts are not shown here; they are on your shop page. Try Latest, or follow more shops.'
+                        : 'Try Latest, or follow shops and pick what you are into.'
+                      : 'Posts from vendors will show up here.'}
                 </p>
               </div>
             )}
@@ -262,7 +285,7 @@ export default function FeedPage() {
                       <p className="truncate text-[13px] font-semibold text-ink transition-colors group-hover:text-[#FA3728]">
                         {vendor.name}
                       </p>
-                      <p className="truncate text-[11px] text-slate-400">{vendor.category}</p>
+                      <p className="truncate text-[11px] text-slate-500">{vendor.category}</p>
                     </div>
                   </Link>
                 ))}
@@ -303,7 +326,7 @@ export default function FeedPage() {
                         {product.title}
                       </p>
                       <p className="truncate text-[11px] font-bold text-ink">
-                        ₦{Number(product.price).toLocaleString()}
+                        ₦{Math.round(withVat(Number(product.price) || 0, product)).toLocaleString()}
                       </p>
                     </div>
                   </Link>
@@ -316,7 +339,7 @@ export default function FeedPage() {
       </main>
 
       {/* Sign Up prompt (only for signed-out visitors) */}
-      {!isAuthenticated && (
+      {!isAuthenticated && tab && (
         <div className="fixed bottom-16 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 p-3.5 backdrop-blur-xl sm:hidden">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -324,7 +347,7 @@ export default function FeedPage() {
               <p className="text-xs text-slate-500">Like, comment, and shop</p>
             </div>
             <Link
-              href="/auth/signup"
+              href="/auth/user-signup"
               className="shrink-0 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-black"
             >
               Sign Up

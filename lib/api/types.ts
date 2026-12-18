@@ -153,6 +153,10 @@ export interface ProductImage {
 
 export interface ProductService {
   id: string;
+  /** VAT rate as a decimal string, e.g. "0.075" (backend). */
+  vat_rate?: string;
+  /** price with VAT added when the price excludes it: what the buyer pays per unit before add-ons. */
+  price_with_vat?: string;
   owner: string;
   owner_name: string;
   title: string;
@@ -324,6 +328,10 @@ export interface OrderWorkflow {
   steps: { key: string; label: string; owner: 'customer' | 'vendor' | 'system'; state: WorkflowStepState }[];
   actions: string[];
   blocked_reason: string | null;
+  /** The shop asked to cancel this PAID order; the customer must agree (refund) or decline (shop ships). */
+  cancel_request?: { reason: string; requested_at: string } | null;
+  /** Vendor only, when it may cancel: reasons to pick from (code + label). */
+  cancel_reasons?: { code: string; label: string }[];
 }
 
 export interface Order {
@@ -339,7 +347,7 @@ export interface Order {
   status: OrderStatus;
   shipping_type: ShippingType | null;
   shipping_address: string | null;
-  /** Delivery pin from Google Maps (null without a pin). */
+  /** Delivery pin (older orders only; checkout no longer asks for one). */
   shipping_lat?: string | null;
   shipping_lng?: string | null;
   shipping_fee: string;
@@ -349,6 +357,22 @@ export interface Order {
   delivery_proof_image: string | null;
   delivered_at: string | null;
   created_at: string;
+  /** Real step times for the order timeline (null when the step has not happened). */
+  updated_at?: string;
+  paid_at?: string | null;
+  shipped_at?: string | null;
+  /** Last moment the buyer can report a problem after delivery (payout follows). */
+  dispute_until?: string | null;
+  /** Who cancelled a cancelled order: customer, vendor, system (time limit) or staff. '' on older orders. */
+  cancelled_by?: 'customer' | 'vendor' | 'system' | 'staff' | '';
+  /** Why it was cancelled (the reason given, or the automatic reason). */
+  cancel_reason?: string;
+  /** Refund of a paid, cancelled order: '' | pending | processing | refunded | failed. */
+  refund_status?: string;
+  /** First time the order reached each status (ISO), e.g. { fee_quoted: '2026-12-18T10:04:00Z' }. */
+  status_times?: Partial<Record<string, string>>;
+  /** Customer only: their report of the shop's cancellation, or null if not reported. */
+  cancel_report?: { status: 'open' | 'actioned' | 'dismissed' } | null;
   /** Discounts (promos app). null for orders placed before promos existed. */
   pricing?: OrderPricing | null;
 }
@@ -444,6 +468,7 @@ export interface Review {
   rating: number;          // 1-5
   comment?: string;
   created_at: string;
+  reviewer_name?: string;  // "Ada O." from the reviews API
 }
 
 export interface CreateReviewRequest {

@@ -1,3 +1,4 @@
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { cartService, ordersService } from '@/lib/api';
 
 /**
@@ -21,7 +22,7 @@ export async function quickOrder(opts: {
     throw new QuickOrderError('Sign in to order.');
   }
   const orders = await ordersService.createOrder({ target_type: 'item', target_id: String(line.id) });
-  window.dispatchEvent(new Event('shopam:cart-updated'));
+  notifyCartUpdated();
   const id = orders[0]?.id;
   if (!id) throw new QuickOrderError('The order was not created. Please try again.');
   return String(id);

@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { useEffect, useState } from 'react';
 import { useLiveRefresh } from '@/lib/live/useLiveRefresh';
 import { useParams, useRouter } from 'next/navigation';
@@ -12,7 +13,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart,
   Share2,
-  Truck,
   Shield,
   ArrowRight,
   ChevronDown,
@@ -32,6 +32,7 @@ import type { AddOn, ProductService, ProductVariant, Review } from '@/lib/api/ty
 import AppHeader from '../../components/AppHeader';
 import ProductCard from '../../explore/components/ProductCard';
 import BottomNav from '../../components/BottomNav';
+import { withVat } from '@/lib/format';
 
 /* ── Helpers ─────────────────────────────────────────────── */
 
@@ -50,6 +51,9 @@ function timeAgo(iso: string) {
 }
 
 function reviewerOf(review: any): { name: string; initial: string } {
+  if (review?.reviewer_name) {
+    return { name: review.reviewer_name, initial: review.reviewer_name[0].toUpperCase() };
+  }
   const c = review?.customer_details ?? review?.customer;
   if (c && typeof c === 'object') {
     const first = c.first_name || c.username || '';
@@ -204,7 +208,7 @@ export default function ProductDetailPage() {
       addon_ids: (opts?.addons ?? []).map((a) => a.id),
       addonDetails: opts?.addons ?? [],
     });
-    window.dispatchEvent(new Event('shopam:cart-updated'));
+    notifyCartUpdated();
   };
 
   const handleAddToCart = async () => {
@@ -330,7 +334,11 @@ export default function ProductDetailPage() {
   const selectedVariant = variants.find((v) => v.id === variantId) ?? null;
   const selectedAddons = product.addons.filter((a) => addonIds.includes(a.id));
   const basePrice = selectedVariant?.price_override != null ? parseFloat(selectedVariant.price_override) : parseFloat(product.price) || 0;
-  const price = basePrice + selectedAddons.reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0);
+  // What the buyer pays (VAT added when the vendor's price excludes it), matching the cart and checkout.
+  const price =
+    withVat(basePrice, product) +
+    selectedAddons.reduce((sum, a) => sum + withVat(parseFloat(a.price) || 0, { tax_inclusive: a.tax_inclusive, vat_rate: product.vat_rate }), 0);
+  const vatPercent = product.vat_rate ? Math.round(Number(product.vat_rate) * 1000) / 10 : 0;
   // Attribute names across variants (size, color, ...) so we can show one picker row per attribute.
   const attrNames = Array.from(new Set(variants.flatMap((v) => Object.keys(v.attributes ?? {}))));
   const pickAttr = (name: string, value: string) => {
@@ -439,7 +447,12 @@ export default function ProductDetailPage() {
 
               {/* Main image */}
               <div className="relative min-w-0 flex-1">
-                <div className="relative aspect-square w-full overflow-hidden rounded-3xl bg-slate-50 ring-1 ring-slate-900/5">
+                {/* Tablets: a wider, shorter picture so the price and Add to cart show without scrolling. */}
+                <div
+                  className={`relative w-full overflow-hidden rounded-3xl bg-slate-50 ring-1 ring-slate-900/5 ${
+                    mainImageUrl ? 'aspect-square md:aspect-[4/3] lg:aspect-square' : 'aspect-[16/9] lg:aspect-square'
+                  }`}
+                >
                   {mainImageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -543,11 +556,11 @@ export default function ProductDetailPage() {
                   <span className="text-3xl font-black tracking-tight text-[#FA3728]">
                     ₦{Math.round(price * (1 - product.sale.percent / 100)).toLocaleString()}
                   </span>
-                  <span className="text-base text-slate-400 line-through">₦{price.toLocaleString()}</span>
+                  <span className="text-base text-slate-400 line-through">₦{Math.round(price).toLocaleString()}</span>
                 </span>
               ) : (
                 <span className="text-3xl font-black tracking-tight text-ink">
-                  ₦{price.toLocaleString()}
+                  ₦{Math.round(price).toLocaleString()}
                 </span>
               )}
               {product.sale && (
@@ -557,8 +570,8 @@ export default function ProductDetailPage() {
                   {product.sale.ends_at ? ` · ends ${new Date(product.sale.ends_at).toLocaleDateString()}` : ''}
                 </p>
               )}
-              <p className="mt-1.5 text-xs text-slate-400">
-                {product.tax_inclusive ? 'Price includes VAT · ' : ''}Shipping calculated at checkout
+              <p className="mt-1.5 text-xs text-slate-500">
+                {product.tax_inclusive || vatPercent ? `Includes ${vatPercent ? `${vatPercent}% ` : ''}VAT · ` : ''}Shipping calculated at checkout
               </p>
             </div>
 
@@ -624,7 +637,7 @@ export default function ProductDetailPage() {
                           <span className="block text-sm font-semibold text-ink">{a.title}</span>
                           {a.description && <span className="block text-xs text-slate-500">{a.description}</span>}
                         </span>
-                        <span className="shrink-0 text-sm font-bold text-ink">+₦{(parseFloat(a.price) || 0).toLocaleString()}</span>
+                        <span className="shrink-0 text-sm font-bold text-ink">+₦{Math.round(withVat(parseFloat(a.price) || 0, { tax_inclusive: a.tax_inclusive, vat_rate: product.vat_rate })).toLocaleString()}</span>
                       </label>
                     );
                   })}
@@ -681,10 +694,6 @@ export default function ProductDetailPage() {
                 <Shield size={14} className="text-ink" />
                 Verified vendor
               </span>
-              <span className="flex items-center gap-1.5">
-                <Truck size={14} className="text-ink" />
-                Fast delivery
-              </span>
               <button type="button" onClick={() => setReporting(true)} className="ml-auto flex items-center gap-1 text-slate-400 hover:text-red-600">
                 <Flag size={13} /> Report
               </button>
@@ -726,21 +735,21 @@ export default function ProductDetailPage() {
                         <div className="mt-1">
                           <Stars value={rating} size={16} />
                         </div>
-                        <div className="mt-1 text-xs text-slate-400">{ratingCount} ratings</div>
+                        <div className="mt-1 text-xs text-slate-500">{ratingCount} ratings</div>
                       </div>
 
                       {reviews.length > 0 && (
                         <div className="flex-1 space-y-1.5">
                           {distribution.map(({ star, count }) => (
                             <div key={star} className="flex items-center gap-2">
-                              <span className="w-3 text-xs text-slate-400">{star}</span>
+                              <span className="w-3 text-xs text-slate-500">{star}</span>
                               <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                                 <div
                                   className="h-full rounded-full bg-ink transition-all"
                                   style={{ width: `${(count / maxDistribution) * 100}%` }}
                                 />
                               </div>
-                              <span className="w-5 text-right text-[11px] text-slate-400">
+                              <span className="w-5 text-right text-[11px] text-slate-500">
                                 {count}
                               </span>
                             </div>
@@ -770,7 +779,7 @@ export default function ProductDetailPage() {
                                   {initial}
                                 </span>
                                 <span className="text-xs font-semibold text-ink">{name}</span>
-                                <span className="text-xs text-slate-400">
+                                <span className="text-xs text-slate-500">
                                   · {timeAgo(review.created_at)}
                                 </span>
                               </div>

@@ -25,7 +25,7 @@ export const TERMS: LegalDoc = {
     {
       title: 'Accounts',
       body: [
-        `You may create an account with an email and password, or by signing in with Google. You are responsible for keeping your login details confidential and for all activity under your account. Tell us immediately at ${E} if you suspect unauthorised use.`,
+        `You create an account with an email and password. You are responsible for keeping your login details confidential and for all activity under your account. Tell us immediately at ${E} if you suspect unauthorised use.`,
         'We may suspend, restrict or close accounts that breach these Terms, put other users at risk, or that we are required to act on by law. A shop that staff suspend is hidden from buyers and its payouts are held until the matter is resolved.',
       ],
     },
@@ -61,7 +61,7 @@ export const TERMS: LegalDoc = {
       body: [
         `Payments are processed by our payment provider, Monnify (Moniepoint). We do not see or store your full card details.`,
         `${C} holds the payment until the order is completed: the vendor confirms handover with your code and the 7-day problem window passes with no open dispute. We then pay the vendor, minus the platform fee. If an order is cancelled or a dispute is decided in your favour, we refund you as set out in the Returns and Refunds Policy.`,
-        `We do not offer wallets, stored balances or withdrawals for buyers. Refunds go back to the original payment method.`,
+        `We do not offer wallets, stored balances or withdrawals for buyers. Refunds of bank transfer payments go back to the account you paid from. Because of our payment partner's rules, card payments cannot be refunded to cards for now; they are refunded by bank transfer to the refund account you add in Settings.`,
       ],
     },
     {
@@ -92,7 +92,7 @@ export const TERMS: LegalDoc = {
     {
       title: 'Third-party services',
       body: [
-        'The Platform uses third-party services, including Monnify for payments, Google for sign-in and address search, and Amazon Web Services for hosting and email. We do not control them and are not responsible for their content or practices; your use of them is also governed by their own terms.',
+        'The Platform uses third-party services, including Monnify for payments and Amazon Web Services for hosting and email. We do not control them and are not responsible for their content or practices; your use of them is also governed by their own terms.',
       ],
     },
     {

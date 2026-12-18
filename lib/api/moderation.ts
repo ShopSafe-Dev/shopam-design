@@ -53,6 +53,11 @@ export interface StaffOrder {
 const p = encodeURIComponent;
 
 export const moderationService = {
+  /** Hide a hashtag from trending, search and hashtag pages (posts stay up), or show it again. */
+  async setHashtagHidden(name: string, hidden: boolean): Promise<{ name: string; is_hidden: boolean }> {
+    const tag = name.trim().replace(/^#/, '');
+    return (await apiClient.post<{ name: string; is_hidden: boolean }>(`/api/posts/staff/hashtags/${encodeURIComponent(tag)}/hide`, { hidden })).data;
+  },
   async findAccounts(q: string): Promise<AccountRow[]> {
     return (await apiClient.get<{ results: AccountRow[] }>('/api/accounts/staff/accounts', { params: { q } })).data.results;
   },

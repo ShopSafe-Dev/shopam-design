@@ -1,5 +1,6 @@
 'use client';
 
+import { notifyCartUpdated } from '@/lib/api/cart';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -18,10 +19,9 @@ import type { Order } from '@/lib/api';
 import { money } from '@/lib/order-steps';
 import OrderProgress from '@/app/components/OrderProgress';
 import OrderSteps from '@/app/components/OrderSteps';
+import RefundAccountCard from '@/app/components/refund/RefundAccountCard';
 import PaymentStep from './PaymentStep';
 import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
-import AddressPicker, { type PickedAddress } from '@/app/components/location/AddressPicker';
-import { mapsEnabled } from '@/lib/maps/google';
 
 /**
  * delivery: buyer chooses delivery (address + map pin) or pickup
@@ -58,8 +58,6 @@ export default function CheckoutPage() {
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [phone, setPhone] = useState('');
-  const useMap = mapsEnabled();
-  const [picked, setPicked] = useState<PickedAddress>({ address: '', lat: null, lng: null });
   const [cancelling, setCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -116,8 +114,8 @@ export default function CheckoutPage() {
   const items = order?.items ?? [];
 
   const handleContinueToPayment = async () => {
-    const typedAddress = useMap ? picked.address.trim() : [address.trim(), city.trim()].filter(Boolean).join(', ');
-    if (shippingType === 'delivery' && (useMap ? !typedAddress : !address.trim() || !city.trim())) {
+    const typedAddress = [address.trim(), city.trim()].filter(Boolean).join(', ');
+    if (shippingType === 'delivery' && (!address.trim() || !city.trim())) {
       setError('Please add your delivery address.');
       return;
     }
@@ -127,11 +125,7 @@ export default function CheckoutPage() {
       const withPhone = phone.trim() ? `${typedAddress} (phone: ${phone.trim()})` : typedAddress;
       await ordersService.setShipping(orderId, shippingType === 'pickup'
         ? { shipping_type: 'pickup' }
-        : {
-            shipping_type: 'delivery',
-            shipping_address: withPhone,
-            ...(useMap && picked.lat !== null && picked.lng !== null ? { shipping_lat: picked.lat, shipping_lng: picked.lng } : {}),
-          });
+        : { shipping_type: 'delivery', shipping_address: withPhone });
       await load(true); // moves to 'waiting' (vendor fee pending) or 'payment' if the fee is already in
     } catch (e) {
       const err = e as { response?: { status?: number; data?: { error?: string } } };
@@ -176,7 +170,7 @@ export default function CheckoutPage() {
   const handlePaid = async () => {
     setStep('done');
     await load(true);
-    window.dispatchEvent(new Event('shopam:cart-updated'));
+    notifyCartUpdated();
   };
 
   if (loading) {
@@ -327,21 +321,7 @@ export default function CheckoutPage() {
                   })}
                 </div>
 
-                {shippingType === 'delivery' && useMap ? (
-                  <div className="mt-5 space-y-4">
-                    <AddressPicker onChange={setPicked} />
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-600">Phone for the rider (optional)</label>
-                      <input
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        inputMode="tel"
-                        placeholder="080…"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base text-ink outline-none focus:border-ink sm:text-sm"
-                      />
-                    </div>
-                  </div>
-                ) : shippingType === 'delivery' ? (
+                {shippingType === 'delivery' ? (
                   <div className="mt-5 space-y-4">
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-slate-600">Street address</label>
@@ -482,7 +462,7 @@ export default function CheckoutPage() {
                       <p className="truncate text-[13px] font-semibold text-ink">
                         {item.product_details.title}
                       </p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-500">
                         {money(Number(item.unit_price ?? item.product_details.price) || 0)} · qty {item.active_quantity ?? item.quantity}
                       </p>
                     </div>
@@ -517,8 +497,11 @@ export default function CheckoutPage() {
               </div>
 
               <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
-                You were only charged after the vendor confirmed your order.
+                The vendor has confirmed your order. Your money is held by ShopSafeNG and released to the vendor only after delivery.
               </p>
+              <div className="mt-3">
+                <RefundAccountCard compact />
+              </div>
             </div>
           </aside>
         </div>

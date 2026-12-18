@@ -7,9 +7,41 @@ import type { OrderWorkflow } from '@/lib/api/types';
  */
 export default function OrderSteps({ workflow, className = '' }: { workflow?: OrderWorkflow | null; className?: string }) {
   if (!workflow || workflow.steps.length === 0) return null;
+  // Closed before any step was done (e.g. cancelled early): no empty progress bar, just the reason.
+  if (!workflow.steps.some((s) => s.state !== 'upcoming')) {
+    return workflow.blocked_reason ? (
+      <p className={`text-[12px] font-medium text-amber-700 ${className}`}>{workflow.blocked_reason}</p>
+    ) : null;
+  }
+  const total = workflow.steps.length;
+  const currentIdx = workflow.steps.findIndex((s) => s.state === 'current');
+  const doneCount = workflow.steps.filter((s) => s.state === 'done').length;
+  const current = currentIdx >= 0 ? workflow.steps[currentIdx] : null;
   return (
     <div className={className}>
-      <ol className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] font-semibold">
+      {/* Phones: one compact bar instead of eight chips. */}
+      <div className="sm:hidden">
+        <div className="flex gap-1" aria-hidden="true">
+          {workflow.steps.map((s) => (
+            <span
+              key={s.key}
+              className={`h-1.5 flex-1 rounded-full ${s.state === 'done' ? 'bg-emerald-400' : s.state === 'current' ? 'bg-ink' : 'bg-slate-200'}`}
+            />
+          ))}
+        </div>
+        <p className="mt-2 text-[12px] font-semibold text-ink">
+          {current ? (
+            <>
+              Step {currentIdx + 1} of {total}: {current.label}
+            </>
+          ) : doneCount === total ? (
+            'All steps done'
+          ) : (
+            `${doneCount} of ${total} steps done`
+          )}
+        </p>
+      </div>
+      <ol className="hidden flex-wrap items-center gap-x-1 gap-y-1.5 pb-1 text-[11px] font-semibold sm:flex">
         {workflow.steps.map((s, i) => (
           <li key={s.key} className="flex shrink-0 items-center gap-1">
             {i > 0 && <span className={`h-px w-3 sm:w-5 ${s.state === 'upcoming' ? 'bg-slate-300' : 'bg-emerald-400'}`} />}

@@ -76,7 +76,7 @@ export default function StaffTicketsPage() {
         <input
           value={q}
           onChange={(e) => { setQ(e.target.value); setPage(1); }}
-          placeholder="Reference, subject or email"
+          aria-label="Search tickets" placeholder="Reference, subject or email"
           className={`${inputCls} sm:ml-auto sm:!w-64`}
         />
       </div>

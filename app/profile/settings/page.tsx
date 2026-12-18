@@ -19,6 +19,8 @@ import ChangePasswordModal from '@/app/components/auth/ChangePasswordModal';
 import Switch from '@/app/components/ui/Switch';
 import BottomNav from '@/app/components/BottomNav';
 import EmailPreferences from '@/app/components/EmailPreferences';
+import RefundAccountCard from '@/app/components/refund/RefundAccountCard';
+import { pingEnabled, playPing, setPingEnabled } from '@/lib/notifications/ping';
 
 type IconType = React.ComponentType<{ size?: number }>;
 
@@ -93,22 +95,47 @@ export default function CustomerSettingsPage() {
 
   const [form, setForm] = useState({ first_name: '', last_name: '', username: '', phone: '' });
   const [profileError, setProfileError] = useState('');
-  const [prefs, setPrefs] = useState({ orders: true, messages: true });
+  // Ping sounds are a setting of this browser (lib/notifications/ping.ts).
+  const [prefs, setPrefs] = useState({ sound: true, orders: true, messages: true });
+  useEffect(() => {
+    setPrefs({ sound: pingEnabled(), orders: pingEnabled('orders'), messages: pingEnabled('messages') });
+  }, []);
+  const togglePref = (key: 'sound' | 'orders' | 'messages') => {
+    const on = !prefs[key];
+    setPingEnabled(on, key === 'sound' ? undefined : key);
+    setPrefs((p) => ({ ...p, [key]: on }));
+    if (on) playPing(key === 'sound' ? undefined : key); // sample of the sound
+  };
 
   useEffect(() => {
-    const user = authService.getCurrentUser();
-    if (!user) {
-      window.location.href = '/auth/signin';
-      return;
-    }
-    setForm({
-      first_name: user.first_name ?? '',
-      last_name: user.last_name ?? '',
-      username: user.username ?? '',
-      phone: user.phone ?? '',
-    });
-    setReady(true);
+    let active = true;
+    void (async () => {
+      // New tab: no cached user yet, so restore the session before deciding.
+      const user = authService.getCurrentUser() ?? (await authService.ensureUser());
+      if (!active) return;
+      if (!user) {
+        window.location.href = '/auth/signin?redirect=' + encodeURIComponent('/profile/settings');
+        return;
+      }
+      setForm({
+        first_name: user.first_name ?? '',
+        last_name: user.last_name ?? '',
+        username: user.username ?? '',
+        phone: user.phone ?? '',
+      });
+      setReady(true);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Links like /profile/settings#refund (Get set up, emails) land on that section once the page has loaded.
+  useEffect(() => {
+    if (!ready || !window.location.hash) return;
+    const el = document.getElementById(window.location.hash.slice(1));
+    if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [ready]);
 
   if (!ready) {
     return (
@@ -186,21 +213,38 @@ export default function CustomerSettingsPage() {
           </div>
         </section>
 
+        <section id="refund" className="scroll-mt-20 space-y-2">
+          <SectionLabel>Refund account</SectionLabel>
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+            <RefundAccountCard />
+          </div>
+        </section>
+
         <section className="space-y-2">
           <SectionLabel>Notifications</SectionLabel>
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             <ToggleRow
-              title="Order updates"
-              subtitle="Status changes on your orders"
-              checked={prefs.orders}
-              onChange={() => setPrefs((p) => ({ ...p, orders: !p.orders }))}
+              title="Notification sound"
+              subtitle="Play a short ping when something new arrives on this device"
+              checked={prefs.sound}
+              onChange={() => togglePref('sound')}
             />
-            <ToggleRow
-              title="Chat messages"
-              subtitle="New messages from vendors"
-              checked={prefs.messages}
-              onChange={() => setPrefs((p) => ({ ...p, messages: !p.messages }))}
-            />
+            {prefs.sound && (
+              <>
+                <ToggleRow
+                  title="Order updates"
+                  subtitle="Ping for status changes on your orders"
+                  checked={prefs.orders}
+                  onChange={() => togglePref('orders')}
+                />
+                <ToggleRow
+                  title="Chat messages"
+                  subtitle="Ping for new messages from vendors"
+                  checked={prefs.messages}
+                  onChange={() => togglePref('messages')}
+                />
+              </>
+            )}
           </div>
         </section>
 

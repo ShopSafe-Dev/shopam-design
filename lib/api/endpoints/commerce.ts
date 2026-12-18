@@ -61,10 +61,6 @@ export const commerceApi = {
   ordersCustomerApproveCreate: async (orderId: string, body: S.CustomerApprovalRequestRequest, query?: Query): Promise<S.Detail> =>
     (await apiClient.post<S.Detail>(`/api/commerce/orders/${enc(orderId)}/customer-approve`, body, { params: query })).data,
 
-  /** POST /api/commerce/orders/{order_id}/payment-decision - Step 6: Customer Pays or Cancels */
-  ordersPaymentDecisionCreate: async (orderId: string, body: S.CustomerPaymentDecisionRequestRequest, query?: Query): Promise<S.Detail> =>
-    (await apiClient.post<S.Detail>(`/api/commerce/orders/${enc(orderId)}/payment-decision`, body, { params: query })).data,
-
   /** POST /api/commerce/orders/{order_id}/set-shipping - Step 4: Customer Sets Shipping Details */
   ordersSetShippingCreate: async (orderId: string, body: S.ShippingDetailsRequestRequest, query?: Query): Promise<S.Detail> =>
     (await apiClient.post<S.Detail>(`/api/commerce/orders/${enc(orderId)}/set-shipping`, body, { params: query })).data,

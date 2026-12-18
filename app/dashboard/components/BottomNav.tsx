@@ -4,28 +4,14 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Home, Newspaper, Package, ShoppingBag, User, MoreHorizontal, Wallet, Settings, LogOut, X, MessageCircle, BarChart3, LifeBuoy, Tag } from 'lucide-react';
+import { MoreHorizontal, LogOut, X } from 'lucide-react';
 import { authService } from '@/lib/api';
 import UnreadBadge from '@/app/components/chat/UnreadBadge';
 import { useUnreadTotal } from '@/lib/chat/hooks';
-import { isNavActive } from '../nav';
+import { isNavActive, MORE_ITEMS, PRIMARY_ITEMS } from '../nav';
 
-const PRIMARY = [
-  { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/dashboard/posts', label: 'Posts', icon: Newspaper },
-  { href: '/dashboard/orders', label: 'Orders', icon: ShoppingBag },
-  { href: '/dashboard/messages', label: 'Messages', icon: MessageCircle },
-];
-
-const MORE = [
-  { href: '/dashboard/products', label: 'Products', icon: Package },
-  { href: '/dashboard/sales', label: 'Sales & offers', icon: Tag },
-  { href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 },
-  { href: '/dashboard/profile', label: 'Profile', icon: User },
-  { href: '/dashboard/earnings', label: 'Earnings', icon: Wallet },
-  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
-  { href: '/dashboard/support', label: 'Help & support', icon: LifeBuoy },
-];
+const PRIMARY = PRIMARY_ITEMS;
+const MORE = MORE_ITEMS;
 
 export default function BottomNav() {
   const pathname = usePathname();
