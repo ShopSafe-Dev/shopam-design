@@ -24,6 +24,8 @@ export function currentStepIndex(status: OrderStatus): number {
     case 'pending_customer_approval':
     case 'awaiting_shipping_details':
     case 'shipping_set':
+    case 'pickup_requested':
+    case 'fee_quoted':
     case 'awaiting_payment':
       return 0;
     case 'paid':
@@ -48,7 +50,11 @@ export function statusLabel(status: OrderStatus): string {
     case 'awaiting_shipping_details':
       return 'Delivery details needed';
     case 'shipping_set':
-      return 'Delivery fee set';
+      return 'Waiting for delivery fee';
+    case 'pickup_requested':
+      return 'Waiting for pickup OK';
+    case 'fee_quoted':
+      return 'Accept the delivery fee';
     case 'awaiting_payment':
       return 'Ready to pay';
     case 'paid':

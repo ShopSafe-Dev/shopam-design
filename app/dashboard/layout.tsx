@@ -149,10 +149,19 @@ export default function VendorDashboardLayout({ children }: { children: React.Re
             <div role="status" className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <p className="font-bold">Your shop is not live yet.</p>
               <p className="mt-0.5">
-                {shop.shopHiddenReason || 'Your shop is hidden from buyers until your CAC and TIN are approved.'} You can
+                {shop.shopHiddenReason || 'Your shop is hidden from buyers until your CAC registration is approved.'} You can
                 set up your profile, add products and prepare posts; buyers will see them and can order once you are
                 verified.{' '}
                 <Link href="/dashboard/settings#verification" className="font-semibold underline">Verify your business</Link>
+              </p>
+            </div>
+          )}
+          {shop && shop.shopLive && shop.payoutBlocker && (
+            <div role="status" className="mb-5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+              <p className="font-bold">Payouts are waiting.</p>
+              <p className="mt-0.5">
+                {shop.payoutBlocker}{' '}
+                <Link href="/dashboard/settings#verification" className="font-semibold underline">Go to Settings</Link>
               </p>
             </div>
           )}

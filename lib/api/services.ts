@@ -162,6 +162,16 @@ export const ordersService = {
     });
   },
 
+  /** Delivery: customer accepts the shop's delivery fee (opens checkout). */
+  async acceptFee(orderId: string): Promise<void> {
+    await apiClient.post(`/api/commerce/orders/${encodeURIComponent(orderId)}/accept-fee`);
+  },
+
+  /** Pickup: the shop agrees (checkout opens for the buyer) or declines (buyer chooses delivery). */
+  async pickupDecision(orderId: string, action: 'agree' | 'decline', note = ''): Promise<void> {
+    await apiClient.post(`/api/commerce/orders/${encodeURIComponent(orderId)}/pickup-decision`, { action, note });
+  },
+
   /** Customer cancels an unpaid order (any step before payment). */
   async cancelOrder(orderId: string, reason = ''): Promise<void> {
     await apiClient.post(`/api/commerce/orders/${encodeURIComponent(orderId)}/cancel`, { reason });

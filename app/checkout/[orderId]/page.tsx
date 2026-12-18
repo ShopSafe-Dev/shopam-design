@@ -20,16 +20,27 @@ import OrderProgress from '@/app/components/OrderProgress';
 import OrderSteps from '@/app/components/OrderSteps';
 import PaymentStep from './PaymentStep';
 import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
+import AddressPicker, { type PickedAddress } from '@/app/components/location/AddressPicker';
+import { mapsEnabled } from '@/lib/maps/google';
 
 /**
- * delivery: buyer gives delivery details
- * waiting:  details sent, vendor has not sent the delivery fee yet (payment locked)
- * payment:  vendor fee is in, buyer reviews and pays
+ * delivery: buyer chooses delivery (address + map pin) or pickup
+ * waiting:  delivery: the shop is setting the fee; pickup: the shop must agree to the pickup (payment locked)
+ * confirm:  delivery: the buyer accepts the shop's delivery fee (or cancels)
+ * payment:  only now does checkout open
  */
-type Step = 'delivery' | 'waiting' | 'payment' | 'done';
+type Step = 'delivery' | 'waiting' | 'confirm' | 'payment' | 'done';
 
-const stepFor = (status: Order['status']): Step | 'blocked' =>
-  status === 'awaiting_shipping_details' ? 'delivery' : status === 'shipping_set' ? 'waiting' : status === 'awaiting_payment' ? 'payment' : 'blocked';
+const stepFor = (status: Order['status']): Step | 'blocked' => {
+  switch (status) {
+    case 'awaiting_shipping_details': return 'delivery';
+    case 'shipping_set':
+    case 'pickup_requested': return 'waiting';
+    case 'fee_quoted': return 'confirm';
+    case 'awaiting_payment': return 'payment';
+    default: return 'blocked';
+  }
+};
 
 export default function CheckoutPage() {
   const params = useParams();
@@ -47,6 +58,10 @@ export default function CheckoutPage() {
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [phone, setPhone] = useState('');
+  const useMap = mapsEnabled();
+  const [picked, setPicked] = useState<PickedAddress>({ address: '', lat: null, lng: null });
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   useEffect(() => {
     if (!orderId) return;
@@ -83,7 +98,7 @@ export default function CheckoutPage() {
     [orderId]
   );
 
-  // While waiting for the vendor's delivery fee, check again every few seconds.
+  // While waiting for the shop (delivery fee / pickup OK), check again every few seconds.
   useEffect(() => {
     if (step !== 'waiting') return;
     const t = setInterval(() => void load(true), 6000);
@@ -101,21 +116,57 @@ export default function CheckoutPage() {
   const items = order?.items ?? [];
 
   const handleContinueToPayment = async () => {
-    if (shippingType === 'delivery' && (!address.trim() || !city.trim())) {
+    const typedAddress = useMap ? picked.address.trim() : [address.trim(), city.trim()].filter(Boolean).join(', ');
+    if (shippingType === 'delivery' && (useMap ? !typedAddress : !address.trim() || !city.trim())) {
       setError('Please add your delivery address.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const shippingAddress =
-        shippingType === 'pickup' ? 'Pickup' : [address.trim(), city.trim()].filter(Boolean).join(', ');
-      await ordersService.setShipping(orderId, { shipping_type: shippingType, shipping_address: shippingAddress });
+      const withPhone = phone.trim() ? `${typedAddress} (phone: ${phone.trim()})` : typedAddress;
+      await ordersService.setShipping(orderId, shippingType === 'pickup'
+        ? { shipping_type: 'pickup' }
+        : {
+            shipping_type: 'delivery',
+            shipping_address: withPhone,
+            ...(useMap && picked.lat !== null && picked.lng !== null ? { shipping_lat: picked.lat, shipping_lng: picked.lng } : {}),
+          });
       await load(true); // moves to 'waiting' (vendor fee pending) or 'payment' if the fee is already in
     } catch (e) {
       const err = e as { response?: { status?: number; data?: { error?: string } } };
       setError(err.response?.data?.error || 'Could not save your delivery details. Please try again.');
       if (err.response?.status === 409) await load(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Delivery: accept the shop's fee, which opens checkout.
+  const handleAcceptFee = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await ordersService.acceptFee(orderId);
+      await load(true);
+    } catch (e) {
+      const err = e as { response?: { data?: { error?: string } } };
+      setError(err.response?.data?.error || 'Could not accept the fee. Please try again.');
+      await load(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await ordersService.cancelOrder(orderId, cancelReason.trim());
+      router.push(`/chats/${orderId}`);
+    } catch (e) {
+      const err = e as { response?: { data?: { error?: string } } };
+      setError(err.response?.data?.error || 'Could not cancel the order.');
     } finally {
       setBusy(false);
     }
@@ -218,8 +269,8 @@ export default function CheckoutPage() {
         {/* Steps */}
         <div className="mb-6 flex items-center justify-center gap-2 text-xs font-semibold">
           {(['delivery', 'payment'] as const).map((s, i) => {
-            const active = s === 'delivery' ? step === 'delivery' || step === 'waiting' : step === 'payment';
-            const done = s === 'delivery' && (step === 'waiting' || step === 'payment');
+            const active = s === 'delivery' ? step === 'delivery' || step === 'waiting' || step === 'confirm' : step === 'payment';
+            const done = s === 'delivery' && step === 'payment';
             return (
               <div key={s} className="flex items-center gap-2">
                 {i > 0 && <span className="h-px w-6 bg-slate-300 sm:w-10" />}
@@ -276,7 +327,21 @@ export default function CheckoutPage() {
                   })}
                 </div>
 
-                {shippingType === 'delivery' ? (
+                {shippingType === 'delivery' && useMap ? (
+                  <div className="mt-5 space-y-4">
+                    <AddressPicker onChange={setPicked} />
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-600">Phone for the rider (optional)</label>
+                      <input
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        inputMode="tel"
+                        placeholder="080…"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base text-ink outline-none focus:border-ink sm:text-sm"
+                      />
+                    </div>
+                  </div>
+                ) : shippingType === 'delivery' ? (
                   <div className="mt-5 space-y-4">
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-slate-600">Street address</label>
@@ -313,7 +378,7 @@ export default function CheckoutPage() {
                 ) : (
                   <p className="mt-5 flex items-start gap-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
                     <MapPin size={14} className="mt-0.5 shrink-0" />
-                    The vendor will share the pickup address after confirming your order.
+                    The shop must agree to the pickup before you can pay. They share the pickup address in the order chat.
                   </p>
                 )}
 
@@ -322,7 +387,7 @@ export default function CheckoutPage() {
                   disabled={busy}
                   className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-4 text-sm font-bold text-white transition-colors hover:bg-[#FA3728] disabled:opacity-60"
                 >
-                  {busy ? <Loader2 size={18} className="animate-spin" /> : 'Continue to payment'}
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : shippingType === 'pickup' ? 'Ask the shop for pickup' : 'Send to the shop for a delivery fee'}
                 </button>
               </div>
             )}
@@ -330,9 +395,13 @@ export default function CheckoutPage() {
             {step === 'waiting' && (
               <div className="flex flex-col items-center gap-3 py-8 text-center">
                 <Loader2 className="animate-spin text-[#FA3728]" size={28} />
-                <h2 className="text-lg font-bold text-ink">Waiting for the vendor&apos;s delivery fee</h2>
+                <h2 className="text-lg font-bold text-ink">
+                  {order?.status === 'pickup_requested' ? 'Waiting for the shop to agree to your pickup' : 'Waiting for the shop\u2019s delivery fee'}
+                </h2>
                 <p className="max-w-sm text-xs text-slate-500">
-                  Your delivery details are saved. You can pay once the vendor sends the delivery fee. This page updates by itself.
+                  {order?.status === 'pickup_requested'
+                    ? 'You can pay once the shop agrees. If they can\u2019t do pickup, you\u2019ll be asked to choose delivery. This page updates by itself.'
+                    : 'Your delivery details are saved. You\u2019ll accept the fee first, then pay. This page updates by itself.'}
                 </p>
                 <button
                   disabled
@@ -340,6 +409,46 @@ export default function CheckoutPage() {
                 >
                   Review &amp; Pay
                 </button>
+              </div>
+            )}
+
+            {step === 'confirm' && (
+              <div>
+                <h2 className="text-lg font-bold text-ink">Delivery fee from the shop</h2>
+                <p className="mt-1 text-xs text-slate-500">Accept it to go to payment, or cancel the order. Nothing is charged yet.</p>
+                <div className="mt-5 flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-4">
+                  <span className="text-sm font-semibold text-slate-600">Delivery fee</span>
+                  <span className="text-xl font-black text-ink">{money(totals.deliveryFee)}</span>
+                </div>
+                {order?.shipping_address && (
+                  <p className="mt-3 flex items-start gap-2 text-xs text-slate-500"><MapPin size={13} className="mt-0.5 shrink-0" /> {order.shipping_address}</p>
+                )}
+                <button
+                  onClick={handleAcceptFee}
+                  disabled={busy}
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#FA3728] py-4 text-sm font-bold text-white transition-colors hover:bg-[#E31B23] disabled:opacity-60"
+                >
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : `Accept fee · total ${money(totals.total)}`}
+                </button>
+                {!cancelling ? (
+                  <button onClick={() => setCancelling(true)} className="mt-3 w-full py-2 text-sm font-semibold text-slate-600 hover:text-red-600">
+                    Cancel the order
+                  </button>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <textarea
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value.slice(0, 300))}
+                      rows={2}
+                      placeholder="Why are you cancelling? (optional)"
+                      className="w-full resize-none rounded-xl border border-slate-200 px-4 py-3 text-base outline-none focus:border-ink sm:text-sm"
+                    />
+                    <div className="flex gap-2">
+                      <button onClick={() => setCancelling(false)} className="flex-1 rounded-full border border-slate-200 py-2.5 text-sm font-semibold text-ink">Keep order</button>
+                      <button onClick={handleCancel} disabled={busy} className="flex-1 rounded-full bg-red-600 py-2.5 text-sm font-bold text-white disabled:opacity-60">Cancel order</button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -374,11 +483,11 @@ export default function CheckoutPage() {
                         {item.product_details.title}
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        {money(Number(item.product_details.price) || 0)} · qty {item.quantity}
+                        {money(Number(item.unit_price ?? item.product_details.price) || 0)} · qty {item.active_quantity ?? item.quantity}
                       </p>
                     </div>
                     <p className="shrink-0 text-[13px] font-bold text-ink">
-                      {money((Number(item.product_details.price) || 0) * item.quantity)}
+                      {money(Number(item.total_price) || (Number(item.unit_price ?? item.product_details.price) || 0) * item.quantity)}
                     </p>
                   </div>
                 ))}
@@ -392,7 +501,7 @@ export default function CheckoutPage() {
                 <OrderDiscounts
                   orderId={orderId}
                   pricing={order?.pricing}
-                  canEditCode={step === 'payment' || step === 'delivery' || step === 'waiting'}
+                  canEditCode={step === 'payment' || step === 'delivery' || step === 'waiting' || step === 'confirm'}
                   onChanged={() => void load(true)}
                 />
                 <div className="flex justify-between text-slate-500">

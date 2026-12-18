@@ -81,6 +81,7 @@ export default function OrderChatPage() {
   // Cancel before paying (any step) and turning down the vendor's changes. Two taps, so it is never by accident.
   const [confirming, setConfirming] = useState<'' | 'cancel' | 'reject'>('');
   const [acting, setActing] = useState(false);
+  const [cancelNote, setCancelNote] = useState('');
   const actions = order?.workflow?.actions ?? [];
   const handleCancelOrReject = async (kind: 'cancel' | 'reject') => {
     if (confirming !== kind) {
@@ -90,7 +91,7 @@ export default function OrderChatPage() {
     setActing(true);
     try {
       if (kind === 'reject') await ordersService.customerApprove(orderId, { action: 'reject' });
-      else await ordersService.cancelOrder(orderId);
+      else await ordersService.cancelOrder(orderId, cancelNote.trim());
       setConfirming('');
       await refreshOrder();
     } catch (e) {
@@ -267,6 +268,15 @@ export default function OrderChatPage() {
             >
               Haven&apos;t received it? Report it
             </button>
+          )}
+          {confirming === 'cancel' && (
+            <input
+              value={cancelNote}
+              onChange={(e) => setCancelNote(e.target.value.slice(0, 300))}
+              placeholder="Why are you cancelling? (optional)"
+              aria-label="Reason for cancelling"
+              className="mb-2 w-full rounded-full border border-slate-200 px-4 py-2.5 text-base text-ink outline-none focus:border-ink sm:text-sm"
+            />
           )}
           {(actions.includes('reject') || actions.includes('cancel')) && (
             <div className="mb-2 flex gap-2">

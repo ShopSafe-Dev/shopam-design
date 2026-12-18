@@ -65,6 +65,8 @@ export default function OrdersPage() {
   const handleSetShippingFee = (id: string, fee: number) => run(() => ordersService.setShippingFee(id, fee.toFixed(2)), id, 'Failed to set the delivery fee.');
   const handleConfirmHandover = (id: string, code: string) => run(() => ordersService.confirmHandover(id, { code }), id, 'Wrong code or the order is not ready for handover.');
   const handleStartDelivery = (id: string) => run(() => ordersService.startDelivery(id), id, 'Failed to mark as shipped.');
+  const handlePickupDecision = (id: string, action: 'agree' | 'decline', note: string) =>
+    run(() => ordersService.pickupDecision(id, action, note), id, 'Could not save your pickup answer.');
 
   const openModify = (id: string) => setModifyTarget(orders.find((o) => o.id === id) ?? selectedOrder);
   const openReject = (id: string) => setRejectTarget(orders.find((o) => o.id === id) ?? selectedOrder);
@@ -107,6 +109,7 @@ export default function OrdersPage() {
           onConfirmHandover={handleConfirmHandover}
           onAccept={handleAccept}
           onModify={openModify}
+          onPickupDecision={handlePickupDecision}
           onReject={openReject}
           onSetShippingFee={handleSetShippingFee}
         />

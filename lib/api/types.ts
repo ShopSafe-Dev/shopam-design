@@ -302,6 +302,8 @@ export type OrderStatus =
   | 'pending_customer_approval'
   | 'awaiting_shipping_details'
   | 'shipping_set'
+  | 'pickup_requested'
+  | 'fee_quoted'
   | 'awaiting_payment'
   | 'paid'
   | 'shipped'
@@ -337,6 +339,9 @@ export interface Order {
   status: OrderStatus;
   shipping_type: ShippingType | null;
   shipping_address: string | null;
+  /** Delivery pin from Google Maps (null without a pin). */
+  shipping_lat?: string | null;
+  shipping_lng?: string | null;
   shipping_fee: string;
   grand_total: string;
   items: OrderItem[];
@@ -608,6 +613,8 @@ export interface OTPAuthorizeRequest {
 export interface SetShippingRequest {
   shipping_type: 'delivery' | 'pickup';
   shipping_address?: string;
+  shipping_lat?: number;
+  shipping_lng?: number;
 }
 
 export interface CustomerApprovalRequest {

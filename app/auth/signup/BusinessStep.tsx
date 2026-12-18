@@ -98,7 +98,7 @@ export default function BusinessStep({
             autoComplete="organization"
           />
           <p className="mt-1 px-1 text-[11px] text-slate-500">
-            Exactly as on your CAC certificate. It is checked against your CAC, TIN and payout bank account, and is not
+            Exactly as on your CAC certificate. It is checked against your CAC, Tax ID and payout bank account, and is not
             shown to buyers.
           </p>
         </div>
