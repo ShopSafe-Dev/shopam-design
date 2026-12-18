@@ -226,7 +226,7 @@ export default function OrdersPage() {
                       )}
                       {order.status === 'Confirmed' && (
                         <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-600 md:text-xs">
-                          {order.apiStatus === 'disputed' ? 'On hold' : 'Confirmed'}
+                          {order.apiStatus === 'disputed' ? 'On hold' : order.apiStatus === 'delivered' ? 'Delivered' : 'Confirmed'}
                         </span>
                       )}
                       {order.status === 'Completed' && (

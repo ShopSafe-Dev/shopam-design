@@ -178,7 +178,7 @@ function Card({ message }: { message: ChatMessage }) {
           </span>
           <div>
             <p className="text-[13px] font-bold text-emerald-800">Delivered</p>
-            <p className="text-[11px] text-slate-500">Enjoy your order.</p>
+            <p className="text-[11px] text-slate-500">{message.reason || 'Enjoy your order.'}</p>
           </div>
         </div>
       )}
@@ -380,7 +380,7 @@ export default function MessageBubble({
           </div>
         )}
 
-        <p className="mt-1.5 text-center text-[10px] text-slate-400">{message.time}</p>
+        {message.time && <p className="mt-1.5 text-center text-[10px] text-slate-400">{message.time}</p>}
       </div>
     </motion.div>
   );

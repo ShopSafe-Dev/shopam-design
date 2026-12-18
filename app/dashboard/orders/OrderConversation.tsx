@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Check, X, Truck, CheckCircle2, ShoppingBag } from 'lucide-react';
 import { money, SUGGESTED_SHIPPING_FEE } from '@/lib/order-steps';
+import { dateTimeLabel } from '@/app/components/chat/time';
 import type { UIOrder, ConversationMessage } from './order-transform';
 import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
 
@@ -151,7 +152,7 @@ export default function OrderConversation({
                   )}
                   <div className={`max-w-[72%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm sm:max-w-[60%] ${isSelf ? 'rounded-br-sm bg-ink text-white' : 'rounded-bl-sm border border-slate-200/80 bg-white text-slate-700'}`}>
                     {msg.content}
-                    <p className={`mt-1 text-right text-[10px] ${isSelf ? 'text-white/60' : 'text-slate-500'}`}>{msg.timestamp}</p>
+                    {msg.timestamp && <p className={`mt-1 text-right text-[10px] ${isSelf ? 'text-white/60' : 'text-slate-500'}`}>{msg.timestamp}</p>}
                   </div>
                 </div>
               );
@@ -176,7 +177,7 @@ export default function OrderConversation({
                       )}
                       <div className="flex justify-between pt-0.5 text-sm font-bold text-ink"><span>Total</span><span>{money(msg.total ?? 0)}</span></div>
                     </div>
-                    <p className="mt-2 text-right text-[10px] text-slate-500">{msg.timestamp}</p>
+                    {msg.timestamp && <p className="mt-2 text-right text-[10px] text-slate-500">{msg.timestamp}</p>}
                   </div>
                 </div>
               );
@@ -199,10 +200,11 @@ export default function OrderConversation({
               );
             }
 
-            if (msg.type === 'accepted') return <EventChip key={msg.id} tone="emerald" label="Order accepted" />;
-            if (msg.type === 'payment_success') return <EventChip key={msg.id} tone="emerald" label="Payment received" />;
-            if (msg.type === 'shipped') return <EventChip key={msg.id} tone="blue" label="Order shipped" />;
-            if (msg.type === 'delivered') return <EventChip key={msg.id} tone="emerald" label="Delivered" />;
+            const at = (label: string) => (msg.timestamp ? `${label} · ${msg.timestamp}` : label);
+            if (msg.type === 'accepted') return <EventChip key={msg.id} tone="emerald" label={at('Order accepted')} />;
+            if (msg.type === 'payment_success') return <EventChip key={msg.id} tone="emerald" label={at('Payment received')} />;
+            if (msg.type === 'shipped') return <EventChip key={msg.id} tone="blue" label={at('Order shipped')} />;
+            if (msg.type === 'delivered') return <EventChip key={msg.id} tone="emerald" label={at('Delivered')} />;
 
             if (msg.type === 'declined') {
               return (
@@ -374,8 +376,13 @@ export default function OrderConversation({
             </button>
           )}
 
-          {['delivered', 'completed'].includes(status) && (
-            <p className="rounded-full bg-emerald-50 py-2.5 text-center text-xs font-semibold text-emerald-700">Delivered — payout scheduled</p>
+          {status === 'delivered' && (
+            <p className="rounded-2xl bg-emerald-50 px-4 py-2.5 text-center text-xs font-semibold text-emerald-700">
+              Delivered. The buyer can report a problem until {order.disputeUntil ? dateTimeLabel(order.disputeUntil) : 'the 7-day window ends'}; your payout follows.
+            </p>
+          )}
+          {status === 'completed' && (
+            <p className="rounded-full bg-emerald-50 py-2.5 text-center text-xs font-semibold text-emerald-700">Completed. Payout sent or on its way</p>
           )}
         </div>
       </div>

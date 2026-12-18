@@ -351,6 +351,12 @@ export interface Order {
   delivery_proof_image: string | null;
   delivered_at: string | null;
   created_at: string;
+  /** Real step times for the order timeline (null when the step has not happened). */
+  updated_at?: string;
+  paid_at?: string | null;
+  shipped_at?: string | null;
+  /** Last moment the buyer can report a problem after delivery (payout follows). */
+  dispute_until?: string | null;
   /** Discounts (promos app). null for orders placed before promos existed. */
   pricing?: OrderPricing | null;
 }

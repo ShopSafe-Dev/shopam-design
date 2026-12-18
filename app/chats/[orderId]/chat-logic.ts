@@ -1,4 +1,5 @@
 import type { Order } from '@/lib/api';
+import { dateTimeLabel } from '@/app/components/chat/time';
 
 /* ─────────────── Types ─────────────── */
 export interface ChatOrderItem {
@@ -86,23 +87,13 @@ export function buildMessagesUI(
   const deliveryFee = Number(o.shipping_fee) || 0;
   const total = Number(o.grand_total) || 0;
   const subtotal = Math.max(0, total - deliveryFee);
-  const baseTime = new Date(o.created_at).getTime() || Date.now();
-
-  // Synthetic, ascending timestamps so the timeline reads in order (the API
-  // does not return per-event timestamps).
-  let step = 0;
-  const nextAt = () => {
-    const at = baseTime + step * 60_000;
-    step += 1;
-    return new Date(at).toISOString();
-  };
-  const atTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // Real times where the API has them (placed, paid, shipped, delivered, last change). Steps without their own
+  // time (accepted, fee set) show none rather than a made-up one. Events are pushed in the order they happen.
+  const atTime = (iso: string | null | undefined) => dateTimeLabel(iso);
 
   const events: ChatMessage[] = [];
-  const push = (msg: Omit<ChatMessage, 'time' | 'created_at'>) => {
-    const created_at = nextAt();
-    events.push({ ...msg, created_at, time: atTime(created_at) });
+  const push = (msg: Omit<ChatMessage, 'time' | 'created_at'>, at?: string | null) => {
+    events.push({ ...msg, created_at: at ?? undefined, time: atTime(at) });
   };
 
   const totals = {
@@ -120,7 +111,7 @@ export function buildMessagesUI(
     items: toItems(o),
     ...totals,
     awaiting: o.status === 'pending_vendor_review' ? 'vendor' : undefined,
-  });
+  }, o.created_at);
 
   // 2. Vendor proposed changes
   if (o.status === 'pending_customer_approval') {
@@ -153,7 +144,7 @@ export function buildMessagesUI(
 
   // 4. Payment received
   if (PAID_STATUSES.includes(o.status)) {
-    push({ id: 'payment_card', kind: 'payment', from: 'system', total });
+    push({ id: 'payment_card', kind: 'payment', from: 'system', total }, o.paid_at);
   }
 
   // 5. Shipped
@@ -163,7 +154,7 @@ export function buildMessagesUI(
       kind: 'shipped',
       from: 'vendor',
       awaiting: o.status === 'shipped' ? 'delivery' : undefined,
-    });
+    }, o.shipped_at);
   }
 
   // 6. Delivered
@@ -172,18 +163,22 @@ export function buildMessagesUI(
       id: 'delivered_card',
       kind: 'delivered',
       from: 'system',
-      awaiting: o.status === 'disputed' ? undefined : 'post',
-    });
+      awaiting: o.status === 'disputed' || o.status === 'completed' ? undefined : 'post',
+      reason:
+        o.status === 'delivered' && o.dispute_until
+          ? `Something wrong? You can report it until ${dateTimeLabel(o.dispute_until)}.`
+          : undefined,
+    }, o.delivered_at);
   }
 
   // 7. Declined
   if (o.status === 'cancelled') {
-    push({ id: 'rejected_card', kind: 'rejected', from: 'vendor', reason: extra.rejection_reason || 'This order could not be fulfilled.' });
+    push({ id: 'rejected_card', kind: 'rejected', from: 'vendor', reason: extra.rejection_reason || 'This order could not be fulfilled.' }, o.updated_at);
   }
 
   // 8. Disputed
   if (o.status === 'disputed') {
-    push({ id: 'disputed_card', kind: 'disputed', from: 'customer', reason: extra.dispute_reason || 'A dispute was raised for this order.' });
+    push({ id: 'disputed_card', kind: 'disputed', from: 'customer', reason: extra.dispute_reason || 'A dispute was raised for this order.' }, o.updated_at);
   }
 
   // Chat text interleaved by real time.
@@ -192,11 +187,13 @@ export function buildMessagesUI(
     kind: 'text' as const,
     from: msg.sender === currentUserId ? 'customer' : 'vendor',
     text: msg.content,
-    time: atTime(new Date(msg.created_at).toISOString()),
+    time: atTime(msg.created_at),
     created_at: msg.created_at,
   }));
 
+  // Order events stay in step order; chat text (when passed) goes after them by real time.
   return [...events, ...textMsgs].sort((a, b) => {
+    if (a.kind !== 'text' || b.kind !== 'text') return 0;
     if (!a.created_at || !b.created_at) return 0;
     return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
   });
