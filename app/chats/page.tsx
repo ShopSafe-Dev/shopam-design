@@ -19,7 +19,9 @@ function statusLabel(order: Order): string {
     case 'pending_vendor_review': return 'Waiting for vendor…';
     case 'pending_customer_approval': return 'Vendor made changes — review needed';
     case 'awaiting_shipping_details': return 'Set your shipping details';
-    case 'shipping_set': return 'Vendor is setting shipping fee…';
+    case 'shipping_set': return 'Shop is setting the delivery fee…';
+    case 'pickup_requested': return 'Waiting for the shop to agree to pickup';
+    case 'fee_quoted': return 'Delivery fee ready — accept it to pay';
     case 'awaiting_payment': return 'Ready to pay';
     case 'paid': return 'Payment in escrow — vendor packing';
     case 'shipped': return 'On the way — give your code at handover';
@@ -181,7 +183,7 @@ export default function ChatsListPage() {
 function OrderRow({ order, index, unread }: { order: Order; index: number; unread: number }) {
   const initials = (order.vendor_name || '??').slice(0, 2).toUpperCase();
   const colorCls = avatarColor(order.vendor);
-  const needsAction = ['pending_customer_approval', 'awaiting_shipping_details', 'awaiting_payment', 'delivered'].includes(
+  const needsAction = ['pending_customer_approval', 'awaiting_shipping_details', 'fee_quoted', 'awaiting_payment', 'delivered'].includes(
     order.status
   );
   const firstItem = order.items[0];

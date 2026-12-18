@@ -16,6 +16,7 @@ interface OrderConversationProps {
   onConfirmHandover: (orderId: string, code: string) => void;
   onAccept: (orderId: string) => void;
   onModify: (orderId: string) => void;
+  onPickupDecision: (orderId: string, action: 'agree' | 'decline', note: string) => void;
   onReject: (orderId: string) => void;
   onSetShippingFee: (orderId: string, fee: number) => void;
   /** @deprecated Vendors no longer resolve disputes; ShopSafeNG staff decide. Kept so callers still compile. */
@@ -74,6 +75,7 @@ export default function OrderConversation({
   onConfirmHandover,
   onAccept,
   onModify,
+  onPickupDecision,
   onReject,
   onSetShippingFee,
 }: OrderConversationProps) {
@@ -85,6 +87,8 @@ export default function OrderConversation({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [order.messages]);
 
+  const [pickupNote, setPickupNote] = useState('');
+  const [confirmShip, setConfirmShip] = useState(false);
   const status = order.apiStatus;
 
   return (
@@ -222,9 +226,6 @@ export default function OrderConversation({
               <button onClick={() => onAccept(order.id)} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FA3728] py-3 text-sm font-bold text-white transition-colors hover:bg-[#E31B23]">
                 <Check size={15} strokeWidth={3} /> Accept
               </button>
-              <button onClick={() => onModify(order.id)} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-amber-500 py-3 text-sm font-bold text-white transition-colors hover:bg-amber-600">
-                Modify
-              </button>
               <button onClick={() => onReject(order.id)} className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white py-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50">
                 Reject
               </button>
@@ -239,6 +240,39 @@ export default function OrderConversation({
 
           {status === 'pending_customer_approval' && (
             <p className="rounded-full bg-amber-50 py-2.5 text-center text-xs font-semibold text-amber-700">Waiting for the buyer to approve your changes</p>
+          )}
+
+          {(status === 'shipping_set' || status === 'pickup_requested') && order.address && (
+            <p className="mb-2 flex flex-wrap items-center gap-x-2 text-xs text-slate-600">
+              <span className="font-semibold text-ink">Deliver to:</span> {order.address}
+              {order.mapUrl && (
+                <a href={order.mapUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#FA3728] underline">Open pin in Google Maps</a>
+              )}
+            </p>
+          )}
+
+          {status === 'pickup_requested' && (
+            <div className="space-y-2">
+              <p className="text-center text-xs font-semibold text-ink">The buyer wants to pick this order up from you.</p>
+              <input
+                value={pickupNote}
+                onChange={(e) => setPickupNote(e.target.value.slice(0, 300))}
+                placeholder="Note (optional): pickup address/time, or why you can't"
+                className="w-full rounded-full border border-slate-200 px-4 py-2.5 text-sm text-ink outline-none focus:border-ink"
+              />
+              <div className="flex gap-2">
+                <button onClick={() => onPickupDecision(order.id, 'agree', pickupNote)} className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FA3728] py-3 text-sm font-bold text-white transition-colors hover:bg-[#E31B23]">
+                  <Check size={15} strokeWidth={3} /> Agree to pickup
+                </button>
+                <button onClick={() => onPickupDecision(order.id, 'decline', pickupNote)} className="flex flex-1 items-center justify-center rounded-full border border-slate-200 bg-white py-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50">
+                  Can&apos;t do pickup
+                </button>
+              </div>
+            </div>
+          )}
+
+          {status === 'fee_quoted' && (
+            <p className="rounded-full bg-amber-50 py-2.5 text-center text-xs font-semibold text-amber-700">Waiting for the buyer to accept your delivery fee</p>
           )}
 
           {status === 'shipping_set' && (
@@ -261,10 +295,25 @@ export default function OrderConversation({
             <p className="rounded-full bg-amber-50 py-2.5 text-center text-xs font-semibold text-amber-700">Awaiting payment from the buyer</p>
           )}
 
-          {status === 'paid' && (
-            <button onClick={() => onStartDelivery(order.id)} className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FA3728] py-3 text-sm font-bold text-white transition-colors hover:bg-[#E31B23]">
-              <Truck size={15} /> Mark as shipped
+          {status === 'paid' && !confirmShip && (
+            <button onClick={() => setConfirmShip(true)} className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FA3728] py-3 text-sm font-bold text-white transition-colors hover:bg-[#E31B23]">
+              <Truck size={15} /> {order.shippingType === 'pickup' ? 'Ready for pickup' : 'Mark as shipped'}
             </button>
+          )}
+          {status === 'paid' && confirmShip && (
+            <div className="space-y-2 rounded-2xl bg-amber-50 p-3">
+              <p className="text-center text-xs font-semibold text-amber-900">
+                {order.shippingType === 'pickup'
+                  ? 'Only confirm when the order is packed and ready for the buyer to collect.'
+                  : 'Only confirm once the package has actually left you (handed to your rider or courier).'}
+              </p>
+              <div className="flex gap-2">
+                <button onClick={() => setConfirmShip(false)} className="flex-1 rounded-full border border-slate-200 bg-white py-2.5 text-sm font-semibold text-ink">Not yet</button>
+                <button onClick={() => { setConfirmShip(false); onStartDelivery(order.id); }} className="flex-1 rounded-full bg-[#FA3728] py-2.5 text-sm font-bold text-white">
+                  {order.shippingType === 'pickup' ? 'Yes, it\u2019s ready' : 'Yes, it has left'}
+                </button>
+              </div>
+            </div>
           )}
 
           {status === 'shipped' && (

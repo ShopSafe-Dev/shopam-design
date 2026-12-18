@@ -36,7 +36,9 @@ export interface ChatMessage {
   address?: string;
   reason?: string;
   /** What the viewer is waiting on, used to render the right call-to-action. */
-  awaiting?: 'vendor' | 'customer' | 'shipping' | 'fee' | 'payment' | 'delivery' | 'post';
+  awaiting?: 'vendor' | 'customer' | 'shipping' | 'fee' | 'pickup' | 'accept_fee' | 'payment' | 'delivery' | 'post';
+  /** Delivery fee the shop asked for (accept_fee). */
+  fee?: number;
 }
 
 /* ─────────────── Helpers ─────────────── */
@@ -44,6 +46,8 @@ const ACCEPTED_STATUSES = [
   'pending_customer_approval',
   'awaiting_shipping_details',
   'shipping_set',
+  'pickup_requested',
+  'fee_quoted',
   'awaiting_payment',
   'paid',
   'shipped',
@@ -136,9 +140,14 @@ export function buildMessagesUI(
           ? 'shipping'
           : o.status === 'shipping_set'
             ? 'fee'
-            : o.status === 'awaiting_payment'
-              ? 'payment'
-              : undefined,
+            : o.status === 'pickup_requested'
+              ? 'pickup'
+              : o.status === 'fee_quoted'
+                ? 'accept_fee'
+                : o.status === 'awaiting_payment'
+                  ? 'payment'
+                  : undefined,
+      fee: Number(o.shipping_fee) || 0,
     });
   }
 

@@ -55,6 +55,10 @@ export interface UIOrder {
   messages: ConversationMessage[];
   /** Discounts on the order (promos app): shop sales and ShopSafeNG promos. */
   pricing?: APIOrder['pricing'];
+  shippingType?: 'delivery' | 'pickup' | null;
+  /** Delivery address and a Google Maps link to the buyer's pin (when they set one). */
+  address?: string;
+  mapUrl?: string;
 }
 
 /* ─────────────── Status mapping ─────────────── */
@@ -70,6 +74,8 @@ export function apiStatusToUI(status: APIOrderStatus): Exclude<UIOrderStatus, 'A
       return 'Pending';
     case 'awaiting_shipping_details':
     case 'shipping_set':
+    case 'pickup_requested':
+    case 'fee_quoted':
     case 'awaiting_payment':
     case 'paid':
     case 'shipped':
@@ -86,7 +92,7 @@ const PAID = ['paid', 'shipped', 'delivered', 'completed'];
 const SHIPPED = ['shipped', 'delivered', 'completed'];
 const DELIVERED = ['delivered', 'completed'];
 const ACCEPTED = [
-  'pending_customer_approval', 'awaiting_shipping_details', 'shipping_set',
+  'pending_customer_approval', 'awaiting_shipping_details', 'shipping_set', 'pickup_requested', 'fee_quoted',
   'awaiting_payment', 'paid', 'shipped', 'delivered', 'completed',
 ];
 
@@ -197,6 +203,11 @@ export function transformOrder(order: APIOrder): UIOrder {
     avatarColor: AVATAR_COLORS[colorIndex],
     unreadCount: order.status === 'pending_vendor_review' ? 1 : undefined,
     messages,
+    shippingType: order.shipping_type ?? null,
+    address: order.shipping_address ?? undefined,
+    mapUrl: order.shipping_lat && order.shipping_lng
+      ? `https://www.google.com/maps/search/?api=1&query=${order.shipping_lat},${order.shipping_lng}`
+      : undefined,
     pricing: order.pricing ?? null,
   };
 }

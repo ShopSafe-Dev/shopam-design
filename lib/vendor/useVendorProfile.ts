@@ -9,7 +9,7 @@ export interface VendorView {
   id: string;
   /** Shop name (what buyers see). */
   name: string;
-  /** Registered business name (CAC / TIN / bank). */
+  /** Registered business name (CAC / Tax ID / bank). */
   businessName: string;
   category: string;
   address: string;
@@ -26,12 +26,14 @@ export interface VendorView {
   /** Server-reported state per section; undefined = never submitted. */
   verification: Partial<Record<'cac' | 'tin' | 'address' | 'bank', VerificationInfo>>;
   bank: BankDetails | null;
-  /** Buyers can see the shop and order (not suspended, CAC and TIN approved). */
+  /** Buyers can see the shop and order (not suspended, CAC approved). */
   shopLive: boolean;
   /** Why buyers can't see the shop ('' when live). */
   shopHiddenReason: string;
   /** Selling locked (verification overdue / rejected / revoked): only verification and customer mode work. */
   vendorLock: { code: string; message: string } | null;
+  /** Why payouts are waiting ('' when none): Tax ID not approved, or no verified bank account. */
+  payoutBlocker: string;
   /** Staff suspended the shop: hidden, no new orders, payouts held. */
   suspended: boolean;
   suspendedReason: string;
@@ -61,6 +63,7 @@ function toView(user: UserProfile, vp: VendorProfile | undefined): VendorView {
     shopLive: (vp as { shop_live?: boolean } | undefined)?.shop_live ?? true,
     shopHiddenReason: (vp as { shop_hidden_reason?: string } | undefined)?.shop_hidden_reason ?? '',
     vendorLock: (vp as { vendor_lock?: { code: string; message: string } | null } | undefined)?.vendor_lock ?? null,
+    payoutBlocker: (vp as { payout_blocker?: string } | undefined)?.payout_blocker ?? '',
     suspendedReason: (vp as { suspended_reason?: string } | undefined)?.suspended_reason ?? '',
   };
 }
