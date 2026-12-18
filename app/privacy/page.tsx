@@ -4,7 +4,7 @@ import { PRIVACY } from '@/lib/legal/privacy';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'Privacy Policy for ShopSafeNG, operated by ShopAm Limited.',
+  description: 'Privacy Policy for ShopSafeNG, operated by ShopSafeNG Online Solutions Limited.',
 };
 
 export default function Page() {

@@ -14,7 +14,7 @@ export interface LegalDoc {
 
 /** Business details used in every legal document. Change them here only. */
 export const LEGAL = {
-  company: 'ShopAm Limited',
+  company: 'ShopSafeNG Online Solutions Limited',
   brand: 'ShopSafeNG',
   site: 'https://www.shopsafeng.com',
   email: 'support@shopsafeng.com',
