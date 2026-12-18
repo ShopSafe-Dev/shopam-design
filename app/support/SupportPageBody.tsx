@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { Mail, MessageCircle, Scale } from 'lucide-react';
 import SupportCenter from '@/app/components/support/SupportCenter';
 import { useUser } from '@/lib/auth/useUser';
+import { SITE } from '@/lib/site';
 
 const LINKS = [
   { icon: MessageCircle, title: 'Ask the seller', copy: 'Questions about an order are fastest in the order chat.', href: '/chats' },
   { icon: Scale, title: 'Problem with a delivered order?', copy: 'Open the order and raise a dispute. Your money stays protected.', href: '/disputes' },
-  { icon: Mail, title: 'Email us', copy: 'support@shopsafe.ng', href: 'mailto:support@shopsafe.ng' },
+  { icon: Mail, title: 'Email us', copy: SITE.email, href: `mailto:${SITE.email}` },
 ];
 
 export default function SupportPageBody() {

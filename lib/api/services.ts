@@ -76,8 +76,18 @@ export const ordersService = {
    * Vendor cancels (reason required). Unpaid: cancelled at once. Paid, not shipped: the customer is ASKED;
    * the returned message says which happened.
    */
-  async vendorCancelOrder(orderId: string, reason: string): Promise<string> {
-    const response = await apiClient.post<{ detail?: string }>(`/api/commerce/orders/${enc(orderId)}/vendor-cancel`, { reason });
+  /** Shop cancels. Unpaid: cancelled at once. Paid (not shipped): cancelled and refunded at once; counts against the shop. */
+  async vendorCancelOrder(orderId: string, reasonCode: string, note = ''): Promise<string> {
+    const response = await apiClient.post<{ detail?: string }>(`/api/commerce/orders/${enc(orderId)}/vendor-cancel`, {
+      reason_code: reasonCode,
+      reason: note,
+    });
+    return response.data?.detail ?? '';
+  },
+
+  /** Customer reports the shop's cancellation of their paid order (staff review it; refund is not affected). */
+  async reportCancellation(orderId: string, details: string): Promise<string> {
+    const response = await apiClient.post<{ detail?: string }>(`/api/commerce/orders/${enc(orderId)}/report-cancel`, { details });
     return response.data?.detail ?? '';
   },
 
@@ -167,11 +177,22 @@ export const followsService = {
 
 // Reviews Service
 export const reviewsService = {
-  async getReviews(productId?: string): Promise<Review[]> {
-    const response = await apiClient.get<Review[]>(API_ENDPOINTS.REVIEWS.LIST, {
-      params: productId ? { product: productId } : {},
+  /** Published reviews of one product (GET /api/reviews/products/<id>/reviews/), newest first. */
+  async getReviews(productId: string): Promise<Review[]> {
+    const response = await apiClient.get<any>(API_ENDPOINTS.REVIEWS.PRODUCT_LIST(productId), {
+      params: { page_size: 50 },
     });
-    return response.data;
+    const rows: any[] = Array.isArray(response.data) ? response.data : response.data?.results ?? [];
+    return rows.map((r) => ({
+      id: r.id,
+      customer: r.reviewer?.name ?? '',
+      reviewer_name: r.reviewer?.name ?? '',
+      product: r.product ?? null,
+      order: null,
+      rating: r.rating,
+      comment: [r.title, r.body].filter(Boolean).join(' - ') || undefined,
+      created_at: r.created_at,
+    }));
   },
 
   async createReview(data: CreateReviewRequest): Promise<Review> {

@@ -1,5 +1,5 @@
 import apiClient, { API_ENDPOINTS } from './config';
-import { getState, setUser, clearUser } from '../auth/session';
+import { getState, setUser, clearUser, hasSessionHint } from '../auth/session';
 import { clearAccessToken, setAccessToken } from '../auth/token';
 import type {
   UserRegister,
@@ -91,6 +91,20 @@ export const authService = {
     return response.data?.user ?? response.data;
   },
 
+  /** Upload (replace) your profile photo: JPEG, PNG or WebP up to 5MB. Returns the refreshed user. */
+  async uploadProfilePhoto(file: File): Promise<UserProfile | null> {
+    const form = new FormData();
+    form.append('photo', file);
+    await apiClient.post('/api/accounts/profile/photo', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return this.ensureUser({ force: true });
+  },
+
+  /** Remove your profile photo. Returns the refreshed user. */
+  async removeProfilePhoto(): Promise<UserProfile | null> {
+    await apiClient.delete('/api/accounts/profile/photo');
+    return this.ensureUser({ force: true });
+  },
+
   /** Sync check against the cached user. Use ensureUser() when you need server truth. */
   isAuthenticated(): boolean {
     return getState().user !== null;
@@ -108,6 +122,11 @@ export const authService = {
   async ensureUser(opts?: { force?: boolean }): Promise<UserProfile | null> {
     const s = getState();
     if (!opts?.force && s.status !== 'unknown') return s.user;
+    if (!s.user && !hasSessionHint()) {
+      // Never signed in on this browser (or signed out): nothing to restore.
+      if (s.status !== 'guest') clearUser();
+      return null;
+    }
     if (!inflight) {
       inflight = (async () => {
         try {

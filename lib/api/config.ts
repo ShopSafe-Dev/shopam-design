@@ -158,7 +158,7 @@ export const API_ENDPOINTS = {
   },
 
   REVIEWS: {
-    LIST: '/api/commerce/vendors/reviews',
+    PRODUCT_LIST: (productId: string) => `/api/reviews/products/${productId}/reviews`,
     CREATE: '/api/commerce/vendors/reviews',
   },
 

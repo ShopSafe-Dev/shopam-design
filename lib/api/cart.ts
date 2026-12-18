@@ -10,6 +10,7 @@ import type {
   AddToCartRequest,
   UpdateCartItemRequest,
 } from './types';
+import { withVat } from '../format';
 
 /** Window event fired whenever the cart changes (header badge, cart page). One name app-wide. */
 export const CART_UPDATED = 'shopsafe:cart-updated';
@@ -36,9 +37,10 @@ type GuestLine = { product: Product; quantity: number; variant?: ProductVariant 
 const lineKey = (l: { product: Product; variant?: ProductVariant | null; addons?: AddOn[] }) =>
   [l.product.id, l.variant?.id ?? '', (l.addons ?? []).map((a) => a.id).sort().join(',')].join('|');
 
+// Same as the server cart: VAT added when the vendor's price excludes it.
 const unitPrice = (l: GuestLine) =>
-  (l.variant?.price_override != null ? parseFloat(l.variant.price_override) : parseFloat(l.product.price) || 0) +
-  (l.addons ?? []).reduce((sum, a) => sum + (parseFloat(a.price) || 0), 0);
+  withVat(l.variant?.price_override != null ? parseFloat(l.variant.price_override) : parseFloat(l.product.price) || 0, l.product) +
+  (l.addons ?? []).reduce((sum, a) => sum + withVat(parseFloat(a.price) || 0, { tax_inclusive: a.tax_inclusive, vat_rate: l.product.vat_rate }), 0);
 
 const isBrowser = () => typeof window !== 'undefined';
 const isAuthed = () => {
@@ -189,6 +191,7 @@ export const cartService = {
       variant_id: variantId,
       addon_ids: data.addon_ids ?? [],
     });
+    notifyCartUpdated(); // header badge
     return response.data;
   },
 
@@ -212,6 +215,7 @@ export const cartService = {
       API_ENDPOINTS.CART.ITEM_DETAIL(id),
       data
     );
+    notifyCartUpdated();
     return response.data;
   },
 
@@ -222,6 +226,7 @@ export const cartService = {
       return;
     }
     await apiClient.delete(API_ENDPOINTS.CART.ITEM_DETAIL(id));
+    notifyCartUpdated();
   },
 
   async clearCart(): Promise<void> {
@@ -230,6 +235,7 @@ export const cartService = {
       return;
     }
     await apiClient.delete(API_ENDPOINTS.CART.CLEAR);
+    notifyCartUpdated();
   },
 
   async getCartItemCount(): Promise<number> {

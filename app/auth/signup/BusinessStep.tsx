@@ -128,7 +128,7 @@ export default function BusinessStep({
           />
           <FloatingInput
             id="tin"
-            label="TIN (optional)"
+            label="Tax ID (optional)"
             value={businessData.tin}
             onChange={(v) => onChange({ ...businessData, tin: v })}
           />

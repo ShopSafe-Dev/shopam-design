@@ -13,6 +13,8 @@ const TARGET_LINK: Record<string, (id: string) => string> = {
   product: (id) => `/products/${id}`,
   shop: (id) => `/vendors/${id}`,
   user: () => '',
+  // A shop's cancellation of a paid order: opens the order in Orders & accounts.
+  order: (id) => `/staff-panel/moderation?order=${id.slice(0, 8)}`,
 };
 
 /** Reports from users and automatic scam flags on shops. A shop with an open flag gets no payouts until cleared. */
@@ -76,7 +78,7 @@ export default function StaffTrustPage() {
             {t === 'reports' ? 'Reports' : 'Shop flags'}
           </button>
         ))}
-        <select className={`${inputCls} ml-auto !w-auto`} value={status} onChange={(e) => setStatus(e.target.value as 'open' | 'all')}>
+        <select aria-label="Show" className={`${inputCls} ml-auto !w-auto`} value={status} onChange={(e) => setStatus(e.target.value as 'open' | 'all')}>
           <option value="open">Open only</option>
           <option value="all">All</option>
         </select>
@@ -111,14 +113,14 @@ export default function StaffTrustPage() {
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       <div className="min-w-[12rem] flex-1">{noteBox(r.id)}</div>
                       {busy === r.id && <Loader2 size={16} className="animate-spin text-slate-400" />}
-                      <button disabled={!!busy} onClick={() => act(r.id, () => trustApi.act(r.id, 'dismiss', notes[r.id] ?? ''))} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink">Dismiss</button>
+                      <button disabled={!!busy} onClick={() => act(r.id, () => trustApi.act(r.id, 'dismiss', notes[r.id] ?? ''))} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink">{r.reason === 'bad_cancel' ? 'Cancellation was fair' : 'Dismiss'}</button>
                       {(r.target_type === 'post' || r.target_type === 'product') && (
                         <button disabled={!!busy} onClick={() => act(r.id, () => trustApi.act(r.id, 'remove_content', notes[r.id] ?? ''))} className="rounded-full bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white">Remove {r.target_type}</button>
                       )}
                       {r.shop_id && (
                         <button disabled={!!busy} onClick={() => act(r.id, () => trustApi.act(r.id, 'suspend_shop', notes[r.id] ?? ''))} className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white">Suspend shop</button>
                       )}
-                      <button disabled={!!busy} onClick={() => act(r.id, () => trustApi.act(r.id, 'actioned', notes[r.id] ?? ''))} className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink">Mark handled</button>
+                      <button disabled={!!busy} onClick={() => act(r.id, () => trustApi.act(r.id, 'actioned', notes[r.id] ?? ''))} className={r.reason === 'bad_cancel' ? 'rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white' : 'rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-ink'}>{r.reason === 'bad_cancel' ? 'Uphold: count against shop' : 'Mark handled'}</button>
                     </div>
                   ) : (
                     <p className="text-xs text-slate-500">{r.action || r.status}{r.staff_note ? `: ${r.staff_note}` : ''} · {fmtDate(r.handled_at)}</p>

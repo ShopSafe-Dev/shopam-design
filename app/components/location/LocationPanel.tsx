@@ -195,7 +195,7 @@ export default function LocationPanel({ value, onChange }: { value: Filter; onCh
                           }`}
                         >
                           <span>
-                            {c.city || `All of ${state}`} <span className="text-xs text-slate-400">({c.shops})</span>
+                            {c.city || `All of ${state}`} <span className="text-xs text-slate-500">({c.shops})</span>
                           </span>
                           {chosen && <Check size={13} />}
                         </button>

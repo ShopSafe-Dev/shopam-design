@@ -138,7 +138,7 @@ export default function PostComposer({ authorName, logo, onCreated }: { authorNa
             onChange={(e) => setCaption(e.target.value)}
             rows={caption ? 3 : 2}
             maxLength={2000}
-            placeholder="Share an update, a new arrival, a behind the scenes..."
+            aria-label="Write a post" placeholder="Share an update, a new arrival, a behind the scenes..."
             className="w-full resize-none rounded-xl border border-transparent bg-slate-50 px-3 py-2.5 text-base text-ink outline-none transition-colors placeholder:text-slate-500 focus:border-slate-200 focus:bg-white sm:text-sm"
           />
           {preview && (

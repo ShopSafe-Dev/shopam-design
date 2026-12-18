@@ -80,7 +80,9 @@ async function proxy(request: NextRequest, segments: string[]): Promise<NextResp
       }
     });
 
-    return new NextResponse(responseBody, {
+    // 204/205/304 must not carry a body, or the Response constructor throws.
+    const noBody = upstream.status === 204 || upstream.status === 205 || upstream.status === 304;
+    return new NextResponse(noBody ? null : responseBody, {
       status: upstream.status,
       statusText: upstream.statusText,
       headers: responseHeaders,

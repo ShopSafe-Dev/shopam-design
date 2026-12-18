@@ -8,6 +8,7 @@ import { ordersService } from '@/lib/api/services';
 import { transformOrder, type UIOrder, type UIOrderStatus } from './order-transform';
 import OrderConversation from './OrderConversation';
 import RejectOrderModal from './RejectOrderModal';
+import CancelOrderModal from './CancelOrderModal';
 
 export default function OrdersPage() {
   const [activeTab, setActiveTab] = useState<UIOrderStatus>('All');
@@ -71,11 +72,11 @@ export default function OrdersPage() {
   const openCancel = (id: string) => setCancelTarget(orders.find((o) => o.id === id) ?? selectedOrder);
   const openReject = (id: string) => setRejectTarget(orders.find((o) => o.id === id) ?? selectedOrder);
 
-  const handleCancelConfirm = async (reason: string) => {
+  const handleCancelConfirm = async (code: string, note: string) => {
     if (!cancelTarget) return;
     const id = cancelTarget.id;
     await run(
-      async () => setNotice(await ordersService.vendorCancelOrder(id, reason)),
+      async () => setNotice(await ordersService.vendorCancelOrder(id, code, note)),
       id,
       'Could not cancel the order. Please try again.'
     );
@@ -119,14 +120,9 @@ export default function OrdersPage() {
 
         <AnimatePresence>
           {cancelTarget && (
-            <RejectOrderModal
-              title="Cancel order"
-              subtitle={
-                cancelTarget.apiStatus === 'paid'
-                  ? 'The buyer has paid, so they must agree. If they do, they get a full refund. If not, you ship as normal.'
-                  : 'The buyer has not paid. The order is cancelled straight away and the buyer is told why.'
-              }
-              confirmLabel={cancelTarget.apiStatus === 'paid' ? 'Ask buyer to cancel' : 'Cancel order'}
+            <CancelOrderModal
+              paid={cancelTarget.apiStatus === 'paid'}
+              reasons={cancelTarget.cancelReasons}
               onClose={() => setCancelTarget(null)}
               onConfirm={handleCancelConfirm}
             />

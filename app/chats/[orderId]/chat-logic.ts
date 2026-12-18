@@ -1,5 +1,6 @@
 import type { Order } from '@/lib/api';
 import { dateTimeLabel } from '@/app/components/chat/time';
+import { cancelStory, stepTimes } from '@/lib/orders/timeline';
 
 /* ─────────────── Types ─────────────── */
 export interface ChatOrderItem {
@@ -21,7 +22,9 @@ export type MessageKind =
   | 'shipped'
   | 'delivered'
   | 'rejected'
-  | 'disputed';
+  | 'disputed'
+  /** A small step note in the middle of the chat, e.g. "Delivery fee sent: ₦2,000". */
+  | 'step';
 
 export interface ChatMessage {
   id: string | number;
@@ -40,6 +43,10 @@ export interface ChatMessage {
   awaiting?: 'vendor' | 'customer' | 'shipping' | 'fee' | 'pickup' | 'accept_fee' | 'payment' | 'delivery' | 'post';
   /** Delivery fee the shop asked for (accept_fee). */
   fee?: number;
+  /** Card title when it depends on what happened (cancelled cards). */
+  title?: string;
+  /** Extra lines under the title (cancelled cards). */
+  lines?: string[];
 }
 
 /* ─────────────── Helpers ─────────────── */
@@ -82,7 +89,7 @@ export function buildMessagesUI(
   textThreads: { id: string; sender: string; content: string; created_at: string }[],
   currentUserId: string | undefined
 ): ChatMessage[] {
-  const extra = o as unknown as { rejection_reason?: string; dispute_reason?: string };
+  const extra = o as unknown as { dispute_reason?: string };
   const vendorName = o.vendor_name || 'Vendor';
   const deliveryFee = Number(o.shipping_fee) || 0;
   const total = Number(o.grand_total) || 0;
@@ -91,6 +98,7 @@ export function buildMessagesUI(
   // time (accepted, fee set) show none rather than a made-up one. Events are pushed in the order they happen.
   const atTime = (iso: string | null | undefined) => dateTimeLabel(iso);
 
+  const at = stepTimes(o);
   const events: ChatMessage[] = [];
   const push = (msg: Omit<ChatMessage, 'time' | 'created_at'>, at?: string | null) => {
     events.push({ ...msg, created_at: at ?? undefined, time: atTime(at) });
@@ -115,7 +123,7 @@ export function buildMessagesUI(
 
   // 2. Vendor proposed changes
   if (o.status === 'pending_customer_approval') {
-    push({ id: 'changes_card', kind: 'changes', from: 'vendor', items: toItems(o, true), ...totals, awaiting: 'customer' });
+    push({ id: 'changes_card', kind: 'changes', from: 'vendor', items: toItems(o, true), ...totals, awaiting: 'customer' }, at.changes);
   }
 
   // 3. Vendor accepted
@@ -139,12 +147,19 @@ export function buildMessagesUI(
                   ? 'payment'
                   : undefined,
       fee: Number(o.shipping_fee) || 0,
-    });
+    }, at.accepted);
+
+    // Steps between accepting and paying, each at its real time.
+    if (at.deliveryDetails) push({ id: 'step_details', kind: 'step', from: 'customer', text: 'You added delivery details' }, at.deliveryDetails);
+    if (at.pickupRequested) push({ id: 'step_pickup', kind: 'step', from: 'customer', text: 'You asked to pick up the order' }, at.pickupRequested);
+    if (at.feeQuoted && deliveryFee)
+      push({ id: 'step_fee', kind: 'step', from: 'vendor', text: `${vendorName} set the delivery fee: ₦${deliveryFee.toLocaleString('en-NG')}` }, at.feeQuoted);
+    if (at.readyToPay) push({ id: 'step_ready', kind: 'step', from: 'system', text: 'Ready to pay' }, at.readyToPay);
   }
 
   // 4. Payment received
   if (PAID_STATUSES.includes(o.status)) {
-    push({ id: 'payment_card', kind: 'payment', from: 'system', total }, o.paid_at);
+    push({ id: 'payment_card', kind: 'payment', from: 'system', total }, at.paid);
   }
 
   // 5. Shipped
@@ -154,7 +169,7 @@ export function buildMessagesUI(
       kind: 'shipped',
       from: 'vendor',
       awaiting: o.status === 'shipped' ? 'delivery' : undefined,
-    }, o.shipped_at);
+    }, at.shipped);
   }
 
   // 6. Delivered
@@ -168,17 +183,18 @@ export function buildMessagesUI(
         o.status === 'delivered' && o.dispute_until
           ? `Something wrong? You can report it until ${dateTimeLabel(o.dispute_until)}.`
           : undefined,
-    }, o.delivered_at);
+    }, at.delivered);
   }
 
-  // 7. Declined
+  // 7. Cancelled: who did it and why, and the refund when it was paid.
   if (o.status === 'cancelled') {
-    push({ id: 'rejected_card', kind: 'rejected', from: 'vendor', reason: extra.rejection_reason || 'This order could not be fulfilled.' }, o.updated_at);
+    const story = cancelStory(o, 'customer', vendorName, 'You');
+    push({ id: 'rejected_card', kind: 'rejected', from: story.side, title: story.title, lines: story.lines }, at.cancelled);
   }
 
   // 8. Disputed
   if (o.status === 'disputed') {
-    push({ id: 'disputed_card', kind: 'disputed', from: 'customer', reason: extra.dispute_reason || 'A dispute was raised for this order.' }, o.updated_at);
+    push({ id: 'disputed_card', kind: 'disputed', from: 'customer', reason: extra.dispute_reason || 'A dispute was raised for this order.' }, at.disputed);
   }
 
   // Chat text interleaved by real time.
@@ -191,10 +207,16 @@ export function buildMessagesUI(
     created_at: msg.created_at,
   }));
 
-  // Order events stay in step order; chat text (when passed) goes after them by real time.
-  return [...events, ...textMsgs].sort((a, b) => {
-    if (a.kind !== 'text' || b.kind !== 'text') return 0;
-    if (!a.created_at || !b.created_at) return 0;
-    return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-  });
+  // Order steps always stay in step order (their times only label them). Chat text (when passed) is
+  // slotted in by its real time, after the last step that happened before it.
+  if (textMsgs.length === 0) return events;
+  const out: ChatMessage[] = [];
+  const texts = [...textMsgs].sort((a, b) => Date.parse(a.created_at ?? '') - Date.parse(b.created_at ?? ''));
+  let ti = 0;
+  for (const ev of events) {
+    const t = ev.created_at ? Date.parse(ev.created_at) : NaN;
+    while (Number.isFinite(t) && ti < texts.length && Date.parse(texts[ti].created_at ?? '') < t) out.push(texts[ti++]);
+    out.push(ev);
+  }
+  return [...out, ...texts.slice(ti)];
 }

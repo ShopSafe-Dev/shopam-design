@@ -1,16 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Info, Loader2, RefreshCcw } from 'lucide-react';
+import { ArrowLeft, Loader2, RefreshCcw } from 'lucide-react';
 import { authService, ordersService, reviewsService } from '@/lib/api';
 import type { Order } from '@/lib/api';
 import { statusLabel } from '@/lib/order-steps';
-import OrderProgress from '@/app/components/OrderProgress';
 import OrderSteps from '@/app/components/OrderSteps';
 import { buildMessagesUI } from './chat-logic';
+import { dayLabel } from '@/app/components/chat/time';
 import MessageBubble from './MessageBubble';
 import ReviewModal from './ReviewModal';
 import DisputeModal from './DisputeModal';
@@ -33,16 +33,39 @@ export default function OrderChatPage() {
 
   // This page is the ORDER only (status, steps, actions). Talking to the seller is a separate window: /chats/<id>/messages.
   const messages = useMemo(() => (order ? buildMessagesUI(order, [], undefined) : []), [order]);
+  // "Today", "Yesterday", "Monday", "12 Dec" above the first step of each day, as in a chat.
+  const dayBreaks = useMemo(() => {
+    let prev = '';
+    let prevTs = 0;
+    return messages.map((m) => {
+      if (!m.created_at) return '';
+      const ts = Date.parse(m.created_at);
+      const label = dayLabel(m.created_at);
+      // Only move forward in time, so a step with an odd time never repeats an earlier day.
+      if (label === prev || ts < prevTs) return '';
+      prev = label;
+      prevTs = ts;
+      return label;
+    });
+  }, [messages]);
   const unreadChat = useUnreadForOrder(orderId);
 
   useEffect(() => {
     if (!orderId) return;
-    const user = authService.getCurrentUser();
-    if (!user) {
-      router.push(`/auth/signin?redirect=${encodeURIComponent(`/chats/${orderId}`)}`);
-      return;
-    }
-    void refreshOrder();
+    let active = true;
+    void (async () => {
+      // New tab: restore the session before deciding.
+      const user = authService.getCurrentUser() ?? (await authService.ensureUser());
+      if (!active) return;
+      if (!user) {
+        router.push(`/auth/signin?redirect=${encodeURIComponent(`/chats/${orderId}`)}`);
+        return;
+      }
+      void refreshOrder();
+    })();
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderId]);
 
@@ -115,6 +138,25 @@ export default function OrderChatPage() {
     }
   };
 
+  // The shop cancelled this PAID order: the customer can report it (staff review; the refund is not affected).
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportText, setReportText] = useState('');
+  const canReportCancel =
+    order?.status === 'cancelled' && order.cancelled_by === 'vendor' && (Boolean(order.paid_at) || Boolean(order.refund_status));
+  const handleReportCancel = async () => {
+    setActing(true);
+    try {
+      await ordersService.reportCancellation(orderId, reportText.trim());   // the status line below confirms it
+      setReportOpen(false);
+      setReportText('');
+      await refreshOrder();
+    } catch (e) {
+      await failWith(e, 'Could not send your report. Please try again.');
+    } finally {
+      setActing(false);
+    }
+  };
+
   const handleRequestChanges = () => {
     router.push(`/chats/${orderId}/messages`);
   };
@@ -153,10 +195,6 @@ export default function OrderChatPage() {
   };
 
   const vendorName = order?.vendor_name || 'Vendor';
-  const showProgress = useMemo(
-    () => Boolean(order) && !['pending_vendor_review', 'cancelled'].includes(order!.status),
-    [order]
-  );
 
   if (isLoading && !order) {
     return (
@@ -195,7 +233,7 @@ export default function OrderChatPage() {
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-ink">{vendorName}</p>
-              <p className="truncate text-[11px] text-slate-400">
+              <p className="truncate text-[11px] text-slate-500">
                 {order ? statusLabel(order.status) : 'Order'}
               </p>
             </div>
@@ -209,15 +247,6 @@ export default function OrderChatPage() {
           </button>
         </div>
       </header>
-
-      {/* Tracking */}
-      {showProgress && order && (
-        <div className="flex-shrink-0 border-b border-slate-200/70 bg-white/70">
-          <div className="mx-auto max-w-2xl px-4 py-4 sm:px-6">
-            <OrderProgress status={order.status} />
-          </div>
-        </div>
-      )}
 
       {order?.workflow && (
         <div className="flex-shrink-0 border-b border-slate-200/70 bg-white/70">
@@ -236,13 +265,6 @@ export default function OrderChatPage() {
       {/* Messages */}
       <main className="flex-1 overflow-y-auto px-3 py-5 sm:px-4">
         <div className="mx-auto flex max-w-2xl flex-col gap-3">
-          {order?.status === 'pending_vendor_review' && (
-            <div className="mx-auto flex max-w-md items-start gap-2 rounded-2xl bg-white px-4 py-3 text-[12px] leading-relaxed text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-slate-200/70">
-              <Info size={15} className="mt-0.5 shrink-0 text-[#FA3728]" />
-              The seller will confirm availability and delivery cost before you pay.
-            </div>
-          )}
-
           {order?.status === 'disputed' && (
             <Link
               href={`/disputes?order=${orderId}`}
@@ -254,6 +276,12 @@ export default function OrderChatPage() {
           )}
 
           {messages.map((message, i) => (
+            <Fragment key={`${message.id}-${i}`}>
+              {dayBreaks[i] && (
+                <div className="my-1 flex justify-center">
+                  <span className="rounded-full bg-slate-200/70 px-3 py-0.5 text-[11px] font-semibold text-slate-600">{dayBreaks[i]}</span>
+                </div>
+              )}
             <MessageBubble
               key={`${message.id}-${i}`}
               message={message}
@@ -267,6 +295,7 @@ export default function OrderChatPage() {
               onLeaveReview={() => setReviewOpen(true)}
               onRaiseDispute={() => setDisputeOpen(true)}
             />
+            </Fragment>
           ))}
           <div ref={messagesEndRef} />
         </div>
@@ -282,7 +311,8 @@ export default function OrderChatPage() {
               <p className="text-[13px] font-semibold text-amber-900">{vendorName} can&apos;t fulfil this order and asked to cancel it.</p>
               <p className="mt-0.5 text-[12px] text-amber-800">Reason: {order.workflow.cancel_request.reason}</p>
               <p className="mt-1 text-[12px] text-amber-800">
-                If you agree, the order is cancelled and you get a full refund to the card or account you paid with.
+                If you agree, the order is cancelled and you get a full refund: to the account you paid from for bank
+                transfers, or to your refund account for card payments.
               </p>
               <div className="mt-2.5 flex gap-2">
                 <button
@@ -303,6 +333,52 @@ export default function OrderChatPage() {
                 </button>
               </div>
             </div>
+          )}
+          {canReportCancel && !order?.cancel_report && !reportOpen && (
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="mb-2 w-full rounded-full border border-amber-300 bg-amber-50 py-2.5 text-[13px] font-semibold text-amber-900"
+            >
+              Think this cancellation was unfair? Report it
+            </button>
+          )}
+          {canReportCancel && reportOpen && (
+            <div className="mb-2 rounded-2xl border border-slate-200 bg-white p-3">
+              <p className="text-[13px] font-semibold text-ink">Report this cancellation</p>
+              <p className="mt-0.5 text-[12px] text-slate-600">
+                We can&apos;t make the shop sell, and your refund is not affected. Our team will look into it, and if the shop
+                cancelled unfairly it counts against the shop.
+              </p>
+              <label htmlFor="report-cancel" className="mt-2 block text-[12px] font-semibold text-slate-600">
+                What happened? (optional)
+              </label>
+              <textarea
+                id="report-cancel"
+                value={reportText}
+                onChange={(e) => setReportText(e.target.value.slice(0, 2000))}
+                rows={3}
+                placeholder="e.g. I saw the same item still for sale at a higher price"
+                className="mt-1 w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-base text-ink outline-none focus:border-ink sm:text-sm"
+              />
+              <div className="mt-2 flex gap-2">
+                <button type="button" onClick={() => setReportOpen(false)} className="flex-1 rounded-full border border-slate-200 py-2.5 text-[13px] font-semibold text-ink">
+                  Cancel
+                </button>
+                <button type="button" disabled={acting} onClick={handleReportCancel} className="flex-1 rounded-full bg-ink py-2.5 text-[13px] font-bold text-white disabled:opacity-50">
+                  {acting ? 'Sending…' : 'Send report'}
+                </button>
+              </div>
+            </div>
+          )}
+          {canReportCancel && order?.cancel_report && (
+            <p className="mb-2 rounded-2xl bg-slate-100 px-4 py-2.5 text-center text-[12px] font-medium text-slate-700">
+              {order.cancel_report.status === 'open'
+                ? 'You reported this cancellation. Our team is looking into it.'
+                : order.cancel_report.status === 'actioned'
+                  ? 'Our team agreed with your report. It has been recorded against the shop.'
+                  : 'Our team reviewed your report and found the cancellation was allowed.'}
+            </p>
           )}
           {actions.includes('report_not_received') && (
             <button

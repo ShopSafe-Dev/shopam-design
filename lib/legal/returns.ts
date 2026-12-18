@@ -19,6 +19,7 @@ export const RETURNS: LegalDoc = {
       body: [
         `If you need to cancel a paid order that has not shipped, contact the shop in the order chat or email ${E}. If the shop has not started work on a made-to-order item, you get a full refund; otherwise a reasonable cancellation charge for work already done may apply.`,
         'If the shop has not shipped your paid order within 7 days of payment, the order is cancelled automatically and you are refunded in full.',
+        'If the shop cancels your paid order before shipping it (for example because the item is out of stock), the order is cancelled straight away and you are refunded in full. We cannot make a shop sell, but you can report the cancellation from the order page. If our team finds it was unfair, it counts against the shop.',
       ],
     },
     {
@@ -59,7 +60,8 @@ export const RETURNS: LegalDoc = {
     {
       title: 'How refunds are paid',
       body: [
-        'When a refund is approved we tell you in the app and by email. Refunds go back to the original payment method within 10 working days of approval (or of us receiving the returned item, where a return is needed). Your bank may take a few more days to show it.',
+        'When a refund is approved we tell you in the app and by email. We pay it within 10 working days of approval (or of us receiving the returned item, where a return is needed). Your bank may take a few more days to show it.',
+        'Where the money goes: if you paid by bank transfer, it goes back to the account you paid from. Because of our payment partner\'s rules we cannot refund card payments to cards for now, so card payments are refunded by bank transfer to the refund account you add in Settings. If you have not added one, our support team will ask you for your bank details.',
         `${B} does not hold store credit or wallet balances; every refund is paid back to you.`,
         'Discounts: if a promo code or discount was used, you are refunded the amount you actually paid.',
       ],

@@ -155,7 +155,8 @@ export default function VendorDashboardLayout({ children }: { children: React.Re
               </p>
             </div>
           )}
-          {shop && shop.shopLive && shop.payoutBlocker && (
+          {/* Only where money is shown (Home, Earnings); the same step is also in Get set up. */}
+          {shop && shop.shopLive && shop.payoutBlocker && (pathname === '/dashboard' || pathname.startsWith('/dashboard/earnings')) && (
             <div role="status" className="mb-5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
               <p className="font-bold">Payouts are waiting.</p>
               <p className="mt-0.5">

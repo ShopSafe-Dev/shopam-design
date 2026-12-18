@@ -354,7 +354,7 @@ export default function CartPage() {
                             <>
                               <p className="mt-1 text-sm">
                                 <span className="font-bold text-[#FA3728]">{money(parseFloat(item.total_price) - off)}</span>{' '}
-                                <span className="text-xs text-slate-400 line-through">{money(parseFloat(item.total_price))}</span>
+                                <span className="text-xs text-slate-500 line-through">{money(parseFloat(item.total_price))}</span>
                               </p>
                               {qi!.labels.map((l) => (
                                 <p key={l} className="text-[11px] font-semibold text-emerald-700">{l}</p>
@@ -415,9 +415,9 @@ export default function CartPage() {
                 {/* Subtotal + action */}
                 <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3.5">
                   <div>
-                    <span className="block text-[11px] text-slate-500">Subtotal{saved > 0 ? ' after discounts' : ''}</span>
+                    <span className="block text-[11px] text-slate-500">Subtotal{saved > 0 ? ' after discounts' : ''}, VAT included</span>
                     <span className="text-base font-bold text-ink">{money(subtotal - saved)}</span>
-                    {saved > 0 && <span className="ml-1.5 text-xs text-slate-400 line-through">{money(subtotal)}</span>}
+                    {saved > 0 && <span className="ml-1.5 text-xs text-slate-500 line-through">{money(subtotal)}</span>}
                   </div>
                   <button
                     onClick={() => placeOrder(subcart)}

@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import { Check, CheckCircle2, Pencil, ShoppingBag, Star, Truck, X } from 'lucide-react';
 import { money } from '@/lib/order-steps';
+import { timeLabel } from '@/app/components/chat/time';
 import type { ChatMessage } from './chat-logic';
 
 interface Props {
@@ -40,7 +41,7 @@ function Items({ message }: { message: ChatMessage }) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-semibold text-ink">{item.name}</p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 {changedPrice && <span className="mr-1 line-through">{money(item.originalPrice!)}</span>}
                 {money(item.price)}
                 {' · '}
@@ -83,6 +84,12 @@ function Totals({ message }: { message: ChatMessage }) {
   );
 }
 
+/** Time of the step, shown inside the bubble like a chat message ("14:05"). */
+function Stamp({ message }: { message: ChatMessage }) {
+  if (!message.created_at) return null;
+  return <p className="mt-2 text-right text-[10px] text-slate-500">{timeLabel(message.created_at)}</p>;
+}
+
 function Card({ message }: { message: ChatMessage }) {
   const ring =
     message.kind === 'changes'
@@ -90,9 +97,11 @@ function Card({ message }: { message: ChatMessage }) {
       : message.kind === 'accepted' || message.kind === 'delivered'
       ? 'border-emerald-200'
       : 'border-slate-200/80';
+  // Bubble tail: the buyer's own steps sit on the right, the shop's on the left.
+  const tail = message.from === 'customer' ? 'rounded-br-md' : message.from === 'vendor' ? 'rounded-bl-md' : '';
 
   return (
-    <div className={`w-full max-w-md rounded-2xl border bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${ring}`}>
+    <div className={`w-full rounded-2xl border bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${ring} ${tail}`}>
       {message.kind === 'order' && (
         <>
           <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -141,9 +150,13 @@ function Card({ message }: { message: ChatMessage }) {
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-red-50 text-red-500">
               <X size={15} strokeWidth={3} />
             </span>
-            <span className="text-[13px] font-bold text-ink">Order declined</span>
+            <span className="text-[13px] font-bold text-ink">{message.title || 'Order cancelled'}</span>
           </div>
-          <p className="text-xs text-slate-500">{message.reason}</p>
+          {(message.lines ?? (message.reason ? [message.reason] : [])).map((line, i) => (
+            <p key={i} className="mt-1 text-xs text-slate-500">
+              {line}
+            </p>
+          ))}
         </>
       )}
 
@@ -197,6 +210,7 @@ function Card({ message }: { message: ChatMessage }) {
           </p>
         </>
       )}
+      <Stamp message={message} />
     </div>
   );
 }
@@ -233,22 +247,40 @@ export default function MessageBubble({
           }`}
         >
           <p>{message.text}</p>
-          <p className={`mt-1 text-right text-[10px] ${isSelf ? 'text-white/60' : 'text-slate-400'}`}>
-            {message.time}
-          </p>
+          {message.created_at && (
+            <p className={`mt-1 text-right text-[10px] ${isSelf ? 'text-white/60' : 'text-slate-400'}`}>{timeLabel(message.created_at)}</p>
+          )}
         </div>
       </motion.div>
     );
   }
 
+  if (message.kind === 'step') {
+    return (
+      <div className="flex justify-center">
+        <span className="max-w-[85%] rounded-full bg-slate-200/60 px-3 py-1 text-center text-[11px] font-medium text-slate-600">
+          {message.text}
+          {message.created_at ? ` · ${timeLabel(message.created_at)}` : ''}
+        </span>
+      </div>
+    );
+  }
+
+  // Like a chat: the buyer's steps on the right, the shop's on the left (with its avatar), ShopSafeNG's in the middle.
+  const align = message.from === 'customer' ? 'justify-end' : message.from === 'vendor' ? 'justify-start' : 'justify-center';
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index * 0.03, 0.2) }}
-      className="flex justify-center"
+      className={`flex items-end gap-2 ${align}`}
     >
-      <div className="w-full max-w-md">
+      {message.from === 'vendor' && (
+        <div className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] font-bold text-white" aria-hidden="true">
+          {vendorName.charAt(0).toUpperCase()}
+        </div>
+      )}
+      <div className={`w-full ${message.from === 'system' ? 'max-w-sm' : 'max-w-[85%] sm:max-w-md'}`}>
         <Card message={message} />
 
         {/* Awaiting vendor */}
@@ -379,8 +411,6 @@ export default function MessageBubble({
             </button>
           </div>
         )}
-
-        {message.time && <p className="mt-1.5 text-center text-[10px] text-slate-400">{message.time}</p>}
       </div>
     </motion.div>
   );

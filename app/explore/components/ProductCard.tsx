@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { ShoppingCart, Star } from 'lucide-react';
 import type { Product } from '@/lib/api';
 import { formatDistance } from '@/lib/api/locations';
+import { withVat } from '@/lib/format';
 
 function Stars({ value }: { value: number }) {
   return (
@@ -31,7 +32,7 @@ export default function ProductCard({
 }) {
   const rating = parseFloat(product.average_rating) || 0;
   const reviewCount = parseInt(product.review_count || '0', 10) || 0;
-  const price = parseFloat(product.price) || 0;
+  const price = withVat(parseFloat(product.price) || 0, product); // what the buyer pays
   const image = product.images?.[0]?.image_url;
   const shopName = product.owner_name || 'ShopSafeNG vendor';
   const place = formatDistance(product.distance_km, product.distance_approx) || product.shop_area || product.shop_city || '';
@@ -96,19 +97,19 @@ export default function ProductCard({
           <div className="mt-auto pt-1.5">
             <div className="flex items-center gap-1.5">
               <Stars value={rating} />
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-500">
                 {rating > 0 ? `(${reviewCount})` : 'No reviews'}
               </span>
             </div>
 
             {product.sale?.price_after != null && !product.sale.conditions ? (
               <p className="mt-1 text-sm">
-                <span className="font-bold tracking-tight text-[#FA3728]">₦{(parseFloat(product.sale.price_after) || 0).toLocaleString()}</span>{' '}
-                <span className="text-[11px] text-slate-400 line-through">₦{price.toLocaleString()}</span>
+                <span className="font-bold tracking-tight text-[#FA3728]">₦{Math.round(parseFloat(product.sale.price_after) || 0).toLocaleString()}</span>{' '}
+                <span className="text-[11px] text-slate-500 line-through">₦{Math.round(price).toLocaleString()}</span>
               </p>
             ) : (
               <p className="mt-1 text-sm font-bold tracking-tight text-ink">
-                ₦{price.toLocaleString()}
+                ₦{Math.round(price).toLocaleString()}
               </p>
             )}
             {product.sale && (

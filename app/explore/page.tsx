@@ -171,7 +171,8 @@ function ExplorePage() {
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
             Quality products and services from verified vendors across Nigeria.
           </p>
-          <div className="mx-auto mt-4 max-w-2xl">
+          {/* Larger screens use the search in the header; phones keep this one (the header only has an icon). */}
+          <div className="mx-auto mt-4 max-w-2xl md:hidden">
             <SearchBar
               key={searchQuery}
               initialValue={searchQuery}
@@ -179,6 +180,21 @@ function ExplorePage() {
               placeholder="Search products, brands, or vendors..."
             />
           </div>
+          {searchQuery && (
+            <p className="mt-3 hidden text-sm text-slate-600 md:block">
+              Results for <span className="font-semibold text-ink">&ldquo;{searchQuery}&rdquo;</span>
+              <button
+                type="button"
+                onClick={() => {
+                  handleSearch('');
+                  if (qParam) window.history.replaceState(null, '', '/explore');
+                }}
+                className="ml-2 font-semibold text-[#FA3728] hover:underline"
+              >
+                Clear
+              </button>
+            </p>
+          )}
         </div>
 
         {/* Category pills — same as the homepage */}

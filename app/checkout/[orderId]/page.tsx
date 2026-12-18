@@ -19,6 +19,7 @@ import type { Order } from '@/lib/api';
 import { money } from '@/lib/order-steps';
 import OrderProgress from '@/app/components/OrderProgress';
 import OrderSteps from '@/app/components/OrderSteps';
+import RefundAccountCard from '@/app/components/refund/RefundAccountCard';
 import PaymentStep from './PaymentStep';
 import OrderDiscounts from '@/app/components/promos/OrderDiscounts';
 
@@ -461,7 +462,7 @@ export default function CheckoutPage() {
                       <p className="truncate text-[13px] font-semibold text-ink">
                         {item.product_details.title}
                       </p>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-500">
                         {money(Number(item.unit_price ?? item.product_details.price) || 0)} · qty {item.active_quantity ?? item.quantity}
                       </p>
                     </div>
@@ -496,8 +497,11 @@ export default function CheckoutPage() {
               </div>
 
               <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
-                You were only charged after the vendor confirmed your order.
+                The vendor has confirmed your order. Your money is held by ShopSafeNG and released to the vendor only after delivery.
               </p>
+              <div className="mt-3">
+                <RefundAccountCard compact />
+              </div>
             </div>
           </aside>
         </div>

@@ -123,7 +123,8 @@ export default function AppHeader() {
           <HeaderSearchButton className="md:hidden" />
           <CartLink count={cartCount} />
           <ChatLink />
-          <NotificationsBell />
+          {/* Guests have no notifications; the bell only shows when signed in. */}
+          {mode && <NotificationsBell />}
           <ProfileButton />
         </div>
       </div>

@@ -131,7 +131,7 @@ export default function PayoutQueueTab() {
         className="relative max-w-md"
       >
         <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order ref, shop name or customer email" className={`${inputCls} pl-9`} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search payouts" placeholder="Order ref, shop name or customer email" className={`${inputCls} pl-9`} />
       </form>
 
       {results && (

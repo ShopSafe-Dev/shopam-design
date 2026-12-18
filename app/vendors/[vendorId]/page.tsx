@@ -113,7 +113,7 @@ export default function VendorShopPage() {
       .getPosts({ vendor: vendorId, page_size: 12 })
       .then((res) => {
         if (!active) return;
-        const mapped = (res.results ?? []).map(toFeedPost).filter((p) => p.image);
+        const mapped = (res.results ?? []).map(toFeedPost); // text posts too, as in the feed
         setPosts(mapped);
       })
       .catch(() => {
@@ -439,13 +439,14 @@ export default function VendorShopPage() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search products"
+                    aria-label="Search this shop's products" placeholder="Search products"
                     className="w-44 rounded-full border border-slate-200 bg-white py-2 pl-9 pr-3 text-base text-ink outline-none transition-colors placeholder:text-slate-400 focus:border-ink sm:w-64 sm:text-sm"
                   />
                 </div>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort products"
                   className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-700 outline-none focus:border-ink sm:text-xs"
                 >
                   <option value="newest">Newest</option>

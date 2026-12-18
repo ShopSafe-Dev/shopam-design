@@ -70,7 +70,7 @@ function useSuggestions(query: string) {
           .map((p: any): ProductHit => ({
             id: String(p.id),
             title: p.title ?? '',
-            price: String(p.price ?? ''),
+            price: String(p.price_with_vat ?? p.price ?? ''), // what the buyer pays
             image: p.images?.[0]?.image_url,
             shop: p.owner_name ?? '',
           }));

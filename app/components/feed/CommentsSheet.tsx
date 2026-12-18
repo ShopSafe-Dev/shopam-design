@@ -105,7 +105,7 @@ export default function CommentsSheet({ postId, open, onClose, onCountChange }: 
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] text-ink">
                       <span className="font-bold">{nameOf(c)}</span>{' '}
-                      <span className="text-[11px] text-slate-400">{timeAgo(c.created_at)}</span>
+                      <span className="text-[11px] text-slate-500">{timeAgo(c.created_at)}</span>
                     </p>
                     <p className="whitespace-pre-wrap break-words text-[14px] leading-snug text-slate-700">{c.comment}</p>
                   </div>

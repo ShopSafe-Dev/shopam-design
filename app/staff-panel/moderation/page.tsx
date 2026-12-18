@@ -201,7 +201,7 @@ function Search<T>({ placeholder, initial, find, render }: { placeholder: string
   return (
     <div className="space-y-3">
       <form onSubmit={(e) => { e.preventDefault(); void run(q); }} className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className={inputCls} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className={inputCls} />
         <button className={btn.dark} disabled={q.trim().length < 3}>Search</button>
       </form>
       {loading ? <Spinner /> : error ? <p className="text-sm text-red-600">{error}</p> : rows === null ? null : rows.length === 0 ? <Card><Empty text="Nothing found." /></Card> : rows.map(render)}
@@ -242,7 +242,7 @@ function HashtagModeration() {
         Hiding a hashtag removes it from trending and hashtag pages. The posts stay up; use reports to take a post down.
       </p>
       <div className="flex flex-wrap gap-2">
-        <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="#hashtag" className={`${inputCls} min-w-0 flex-1`} />
+        <input value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Hashtag" placeholder="#hashtag" className={`${inputCls} min-w-0 flex-1`} />
         <button className={btn.danger} disabled={busy || !tag.trim()} onClick={() => apply(tag, true)}>Hide</button>
         <button className={btn.ghost} disabled={busy || !tag.trim()} onClick={() => apply(tag, false)}>Show again</button>
       </div>

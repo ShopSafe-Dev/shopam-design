@@ -61,7 +61,7 @@ export const TERMS: LegalDoc = {
       body: [
         `Payments are processed by our payment provider, Monnify (Moniepoint). We do not see or store your full card details.`,
         `${C} holds the payment until the order is completed: the vendor confirms handover with your code and the 7-day problem window passes with no open dispute. We then pay the vendor, minus the platform fee. If an order is cancelled or a dispute is decided in your favour, we refund you as set out in the Returns and Refunds Policy.`,
-        `We do not offer wallets, stored balances or withdrawals for buyers. Refunds go back to the original payment method.`,
+        `We do not offer wallets, stored balances or withdrawals for buyers. Refunds of bank transfer payments go back to the account you paid from. Because of our payment partner's rules, card payments cannot be refunded to cards for now; they are refunded by bank transfer to the refund account you add in Settings.`,
       ],
     },
     {

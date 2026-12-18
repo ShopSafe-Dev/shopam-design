@@ -218,10 +218,10 @@ export default function PostCard({
                   ✓
                 </span>
               )}
-              {post.timeAgo && <span className="text-xs text-slate-400">· {post.timeAgo}</span>}
+              {post.timeAgo && <span className="text-xs text-slate-500">· {post.timeAgo}</span>}
             </div>
             {typeof post.followers === 'number' && post.followers > 0 && (
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 {compactNumber(post.followers)} followers
               </p>
             )}

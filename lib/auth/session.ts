@@ -46,6 +46,16 @@ function setRoleCookie(isVendor: boolean) {
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   document.cookie = `shopam_role=${isVendor ? 'vendor' : 'customer'}; Path=/; Max-Age=2592000; SameSite=Lax${secure}`;
 }
+/**
+ * True when this browser may hold a session. The role cookie is set at sign-in and
+ * outlives the refresh cookie, so without it there is no session to restore and
+ * guests skip the profile / token-refresh calls (no 401 noise).
+ */
+export function hasSessionHint(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.cookie.split(';').some((c) => c.trim().startsWith('shopam_role=') && c.trim().length > 'shopam_role='.length);
+}
+
 export function clearRoleCookie() {
   if (typeof document === 'undefined') return;
   document.cookie = 'shopam_role=; Path=/; Max-Age=0; SameSite=Lax';

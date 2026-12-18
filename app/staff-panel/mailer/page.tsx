@@ -65,7 +65,7 @@ export default function StaffMailerPage() {
           <option value="">All statuses</option>
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="Recipient email" className={`${inputCls} sm:!w-64`} />
+        <input value={to} onChange={(e) => setTo(e.target.value)} aria-label="Recipient email" placeholder="Recipient email" className={`${inputCls} sm:!w-64`} />
         <label className="flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={critical} onChange={(e) => setCritical(e.target.checked)} /> Critical only
         </label>

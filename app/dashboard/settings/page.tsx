@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { BadgeCheck, Banknote, Clock, FileText, Loader2, Lock, LogOut, Mail, Phone, ShieldCheck, Store } from 'lucide-react';
+import { BadgeCheck, Banknote, Bell, Clock, FileText, Loader2, Lock, LogOut, Mail, Phone, ShieldCheck, Store } from 'lucide-react';
 import { apiClient, authService } from '@/lib/api';
 import type { Bank, BankDetails, BankLookup, VerificationInfo } from '@/lib/api';
 import { useVendorProfile } from '@/lib/vendor/useVendorProfile';
 import Field from '../components/Field';
 import LocationSection from './LocationSection';
 import EmailPreferences from '@/app/components/EmailPreferences';
+import BankPicker from '@/app/components/bank/BankPicker';
+import PingSettings from '@/app/components/PingSettings';
 import ChangePasswordModal from '@/app/components/auth/ChangePasswordModal';
 
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
@@ -60,6 +61,64 @@ function LockedRow({ label, value, hint }: { label: string; value: string; hint:
         <p className="mt-1 text-[11px] text-slate-500">{hint}</p>
       </div>
       <StatusBadge state="locked" />
+    </div>
+  );
+}
+
+/** No phone yet (older accounts): the vendor adds it once; after that only staff can change it. */
+function AddPhoneRow({ onSaved }: { onSaved: () => void }) {
+  const [phone, setPhone] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+  const digits = phone.replace(/\D/g, '');
+  const valid = digits.length >= 10 && digits.length <= 14;
+
+  const save = async () => {
+    if (!valid) {
+      setErr('Enter a valid phone number, e.g. 0803 123 4567.');
+      return;
+    }
+    setSaving(true);
+    setErr('');
+    try {
+      await authService.updateProfile({ phone: phone.trim() });
+      onSaved();
+    } catch (e) {
+      const data = (e as { response?: { data?: Record<string, unknown> } })?.response?.data;
+      const first = data && (Object.values(data)[0] as unknown);
+      setErr(Array.isArray(first) ? String(first[0]) : typeof first === 'string' ? first : 'Could not save your phone number. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="border-b border-slate-100 px-4 py-3.5 last:border-0">
+      <label htmlFor="vendor-phone" className="text-xs font-semibold text-slate-500">
+        Phone number
+      </label>
+      <div className="mt-1.5 flex gap-2">
+        <input
+          id="vendor-phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value.slice(0, 20))}
+          placeholder="0803 123 4567"
+          className="min-w-0 flex-1 rounded-full border border-slate-200 px-4 py-2.5 text-base text-ink outline-none focus:border-ink sm:text-sm"
+        />
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving || !phone.trim()}
+          className="shrink-0 rounded-full bg-ink px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+      <p className="mt-1.5 text-[11px] text-slate-500">Our team uses it to reach you about orders. After saving, contact support to change it.</p>
+      {err && <p className="mt-1 text-[12px] font-medium text-red-600">{err}</p>}
     </div>
   );
 }
@@ -199,135 +258,6 @@ function VerifyRow({
           {busy && <Loader2 size={14} className="animate-spin" />} Submit
         </button>
       </div>
-    </div>
-  );
-}
-
-/** Type-ahead bank picker. Searches on the server as you type (debounced), so the result is never a stale or partial list. */
-function BankPicker({ value, onChange }: { value: Bank | null; onChange: (bank: Bank | null) => void }) {
-  const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(false);
-  const [results, setResults] = useState<Bank[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState('');
-  const [active, setActive] = useState(0);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const seq = useRef(0);
-
-  // Debounced server search. Only the latest request may update the list.
-  useEffect(() => {
-    if (!open) return;
-    const my = ++seq.current;
-    setSearching(true);
-    setError('');
-    const t = setTimeout(
-      () => {
-        authService
-          .getBanks(query, 30)
-          .then((r) => {
-            if (my !== seq.current) return;
-            setResults(r);
-            setActive(0);
-          })
-          .catch((e) => {
-            if (my === seq.current) setError(apiError(e, 'Could not search banks.'));
-          })
-          .finally(() => {
-            if (my === seq.current) setSearching(false);
-          });
-      },
-      query ? 250 : 0
-    );
-    return () => clearTimeout(t);
-  }, [query, open]);
-
-  useEffect(() => {
-    const el = listRef.current?.children[active] as HTMLElement | undefined;
-    el?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
-  useEffect(() => {
-    const away = (e: MouseEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, []);
-
-  const pick = (b: Bank) => {
-    onChange(b);
-    setQuery('');
-    setOpen(false);
-  };
-
-  const onKey = (e: ReactKeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setOpen(true);
-      setActive((i) => Math.min(i + 1, results.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActive((i) => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter' && open && results[active]) {
-      e.preventDefault();
-      pick(results[active]);
-    } else if (e.key === 'Escape') {
-      setOpen(false);
-    }
-  };
-
-  return (
-    <div ref={boxRef} className="relative">
-      <label htmlFor="bank-picker" className="mb-1 block text-xs font-semibold text-slate-500">Bank</label>
-      <div className="relative">
-        <input
-          id="bank-picker"
-          role="combobox"
-          aria-expanded={open}
-          aria-controls="bank-picker-list"
-          aria-autocomplete="list"
-          autoComplete="off"
-          value={open ? query : value?.name ?? query}
-          onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpen(true);
-            if (value) onChange(null);
-          }}
-          onKeyDown={onKey}
-          placeholder="Type your bank name, e.g. Moniepoint"
-          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-9 text-sm outline-none focus:border-ink"
-        />
-        {searching && <Loader2 size={15} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-400" />}
-      </div>
-      {open && (
-        <ul
-          id="bank-picker-list"
-          ref={listRef}
-          role="listbox"
-          className="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
-        >
-          {error && <li className="px-3 py-2 text-sm text-red-600">{error}</li>}
-          {!error && !searching && results.length === 0 && (
-            <li className="px-3 py-2 text-sm text-slate-500">{query ? <>No bank matches &quot;{query}&quot;.</> : 'No banks available.'}</li>
-          )}
-          {results.map((b, i) => (
-            <li
-              key={b.code}
-              role="option"
-              aria-selected={b.code === value?.code}
-              onMouseEnter={() => setActive(i)}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                pick(b);
-              }}
-              className={`cursor-pointer px-3 py-2 text-sm ${i === active ? 'bg-slate-100 text-ink' : 'text-slate-700'} ${b.code === value?.code ? 'font-bold' : ''}`}
-            >
-              {b.name}
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -486,7 +416,11 @@ export default function SettingsPage() {
           <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             <SectionTitle icon={Store} title="Business identity" note="Set at signup. Only ShopSafeNG staff can change these." />
             <LockedRow label="Business name" value={vendor.name} hint="Contact support to change it." />
-            <LockedRow label="Phone number" value={vendor.phone} hint="Contact support to change it." />
+            {vendor.phone ? (
+              <LockedRow label="Phone number" value={vendor.phone} hint="Contact support to change it." />
+            ) : (
+              <AddPhoneRow onSaved={reload} />
+            )}
           </section>
 
           {/* Verifiable details */}
@@ -500,6 +434,12 @@ export default function SettingsPage() {
           <BankSection bank={vendor.bank} info={vendor.verification.bank} onChanged={reload} />
         </>
       )}
+
+      {/* Notification sound on this device */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+        <SectionTitle icon={Bell} title="Notifications" note="Sound settings apply to this device only." />
+        <PingSettings />
+      </section>
 
       {/* Marketing emails (order, payout and security emails are always sent) */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">

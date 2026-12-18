@@ -66,7 +66,7 @@ export default function StaffDisputesPage() {
             {f.label}
           </button>
         ))}
-        <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Order ref, customer email, shop" className={`${inputCls} sm:ml-auto sm:!w-64`} />
+        <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search disputes" placeholder="Order ref, customer email, shop" className={`${inputCls} sm:ml-auto sm:!w-64`} />
       </div>
 
       {loading ? (

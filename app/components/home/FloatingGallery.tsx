@@ -72,7 +72,8 @@ export default function FloatingGallery() {
                   className="shrink-0"
                 >
                   <Link
-                    href="/explore"
+                    href={`/explore?q=${encodeURIComponent(product.tag || product.name)}`}
+                    aria-label={`Search ${product.tag || product.name}`}
                     className="group block w-[70px] sm:w-[96px] md:w-[116px] lg:w-[128px] overflow-hidden rounded-xl sm:rounded-2xl bg-white p-1 sm:p-1.5 shadow-[0_10px_30px_-8px_rgba(15,23,42,0.14)] ring-1 ring-slate-900/5 transition-transform duration-300 hover:scale-105 active:scale-95"
                     style={{
                       transform: `rotate(${rot}deg)`,
@@ -98,7 +99,7 @@ export default function FloatingGallery() {
                         {product.name}
                       </p>
                       {product.tag && (
-                        <p className="mt-0.5 truncate text-[8px] sm:text-[10px] text-slate-400">{product.tag}</p>
+                        <p className="mt-0.5 truncate text-[8px] sm:text-[10px] text-slate-500">{product.tag}</p>
                       )}
                     </div>
                   </Link>
