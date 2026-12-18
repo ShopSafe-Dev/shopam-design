@@ -123,7 +123,6 @@ function VerifyRow({
     setNote('');
     const v = value.trim();
     if (!v) return setError(`Enter your ${label.toLowerCase()}.`);
-    if (withDocument && !file) return setError('Attach the document first.');
     setBusy(true);
     try {
       // Details and document go in ONE request: the server only records the submission if the document
@@ -181,9 +180,11 @@ function VerifyRow({
             onClick={() => fileRef.current?.click()}
             className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink"
           >
-            <FileText size={13} /> {file ? 'Replace document' : 'Upload CAC certificate'}
+            <FileText size={13} /> {file ? 'Replace document' : kind === 'tin' ? 'Upload TIN certificate' : 'Upload CAC certificate'}
           </button>
-          <span className="min-w-0 flex-1 truncate text-xs text-slate-600">{file ? file.name : 'PDF, PNG or JPG, up to 10 MB'}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-slate-600">
+            {file ? file.name : 'Optional. PDF, PNG or JPG, up to 10 MB. We only ask for it through support if we need it.'}
+          </span>
           <input ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
         </div>
       )}
@@ -485,7 +486,7 @@ export default function SettingsPage() {
           <section id="verification" className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
             <SectionTitle icon={ShieldCheck} title="Business verification" note="Each item is reviewed separately. Once sent, it is locked." />
             <VerifyRow kind="cac" label="CAC registration number" initial={vendor.cac} verified={vendor.cacVerified} info={vendor.verification.cac} withDocument />
-            <VerifyRow kind="tin" label="Tax ID (TIN)" initial={vendor.tin} verified={vendor.tinVerified} info={vendor.verification.tin} />
+            <VerifyRow kind="tin" label="Tax ID (TIN)" initial={vendor.tin} verified={vendor.tinVerified} info={vendor.verification.tin} withDocument />
             <VerifyRow kind="address" label="Business address" initial={vendor.address} verified={vendor.addressVerified} info={vendor.verification.address} textarea />
           </section>
 
